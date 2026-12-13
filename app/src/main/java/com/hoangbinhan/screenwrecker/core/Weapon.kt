@@ -26,6 +26,7 @@ enum class WeaponId(
     LASER(FireMode.CONTINUOUS, 16, true),
     CHAINSAW(FireMode.CONTINUOUS, 25, true),
     TERMITES(FireMode.TAP, 0, false),
+    WATER_GUN(FireMode.CONTINUOUS, 30, true),
     ;
 
     companion object {

@@ -32,6 +32,8 @@ object SoundSynth {
         SWARM(false),
         WHOOSH(false),
         CLICK(false),
+        WATER_LOOP(true),
+        FIZZ(false),
     }
 
     fun render(sfx: Sfx): FloatArray {
@@ -51,6 +53,8 @@ object SoundSynth {
             Sfx.SWARM -> swarm(rng)
             Sfx.WHOOSH -> whoosh(rng)
             Sfx.CLICK -> click()
+            Sfx.WATER_LOOP -> waterLoop(rng)
+            Sfx.FIZZ -> fizz(rng)
         }
         return normalize(raw, 0.89f)
     }
@@ -92,6 +96,49 @@ object SoundSynth {
     }
 
     // ---- recipes ---------------------------------------------------------------------------
+
+    /** Pressurised spray: band-limited hiss with small gurgling bubbles. Loopable. */
+    private fun waterLoop(rng: Random): FloatArray {
+        val x = buf(1.3f)
+        var hi = 0f
+        var lo = 0f
+        val aHi = lpCoef(7000f)
+        val aLo = lpCoef(700f)
+        val bubbles = List(26) { floatArrayOf(rng.nextFloat() * 1.2f, 280f + rng.nextFloat() * 520f) }
+        for (i in x.indices) {
+            val tt = t(i)
+            val n = noise(rng)
+            hi += aHi * (n - hi)
+            lo += aLo * (n - lo)
+            val hiss = (hi - lo) * (0.85f + 0.15f * sin(2f * PI.toFloat() * 5f * tt))
+            var gurgle = 0f
+            for (b in bubbles) {
+                val st = tt - b[0]
+                if (st > 0f && st < 0.06f) {
+                    // rising pitch blip, like a bubble
+                    gurgle += sin(2f * PI.toFloat() * b[1] * (1f + st * 8f) * st) * decay(st, 0.015f) * 0.35f
+                }
+            }
+            x[i] = hiss * 1.6f + gurgle
+        }
+        return makeLoopable(x, SAMPLE_RATE / 10)
+    }
+
+    /** A fuse put out by water: bright hiss that dies away, with a few crackles. */
+    private fun fizz(rng: Random): FloatArray {
+        val x = buf(0.6f)
+        var lo = 0f
+        val aLo = lpCoef(1800f)
+        for (i in x.indices) {
+            val tt = t(i)
+            val n = noise(rng)
+            lo += aLo * (n - lo)
+            val hiss = (n - lo) * decay(tt, 0.18f) * attack(tt, 4f)
+            val crackle = if (rng.nextFloat() < 0.002f) noise(rng) * 2f * decay(tt, 0.2f) else 0f
+            x[i] = hiss + crackle
+        }
+        return x
+    }
 
     /** Low thud (falling sine) + crunch noise + a few glassy pings. */
     private fun hammer(rng: Random): FloatArray {

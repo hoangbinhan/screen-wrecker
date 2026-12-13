@@ -2,7 +2,6 @@ package com.hoangbinhan.screenwrecker.core
 
 import com.hoangbinhan.screenwrecker.core.audio.SoundSynth
 import com.hoangbinhan.screenwrecker.core.audio.WavWriter
-import com.hoangbinhan.screenwrecker.core.combo.ComboTracker
 import com.hoangbinhan.screenwrecker.core.geometry.CrackGenerator
 import com.hoangbinhan.screenwrecker.core.geometry.Geo
 import com.hoangbinhan.screenwrecker.core.geometry.LightningGenerator
@@ -79,8 +78,9 @@ class ShapesTest {
 }
 
 class WeaponTest {
-    @Test fun barHasEightWeaponsAndDefaultIsHammer() {
-        assertEquals(8, WeaponId.entries.size)
+    @Test fun barHasNineWeaponsAndDefaultIsHammer() {
+        assertEquals(9, WeaponId.entries.size)
+        assertEquals(FireMode.CONTINUOUS, WeaponId.WATER_GUN.mode)
         assertEquals(WeaponId.HAMMER, WeaponId.fromName(null))
         assertEquals(WeaponId.HAMMER, WeaponId.fromName("NOPE"))
         assertEquals(WeaponId.LASER, WeaponId.fromName("LASER"))
@@ -97,18 +97,6 @@ class WeaponTest {
         assertTrue(g.tryFire(1080))
         g.reset()
         assertTrue(g.tryFire(1081))
-    }
-}
-
-class ComboTest {
-    @Test fun comboGrowsAndExpires() {
-        val c = ComboTracker(700)
-        assertEquals(1, c.hit(0))
-        assertEquals(2, c.hit(500))
-        assertEquals(3, c.hit(1100))
-        assertEquals(3, c.current(1700))
-        assertEquals(0, c.current(1900))
-        assertEquals(1, c.hit(2000))
     }
 }
 
@@ -136,23 +124,37 @@ class ParticleTest {
 }
 
 class TermiteTest {
-    @Test fun termitesStayOnScreenBiteAndDig() {
+    @Test fun termitesStayOnScreenBiteAndNeverVanish() {
         val rng = Random(11)
         val swarm = TermiteBrain.spawnSwarm(50f, 50f, 6, 1f, rng)
         var bites = 0
-        var dug = 0
-        repeat(60 * 20) {
+        // five simulated minutes
+        repeat(60 * 60 * 5) {
             for (t in swarm) {
-                when (TermiteBrain.step(t, 16f, 400f, 800f, 1f, rng)) {
-                    TermiteEvent.BITE -> bites++
-                    TermiteEvent.DUG_IN -> dug++
-                    TermiteEvent.NONE -> {}
-                }
+                if (TermiteBrain.step(t, 16f, 400f, 800f, 1f, rng) == TermiteEvent.BITE) bites++
                 assertTrue(t.x in 0f..400f && t.y in 0f..800f)
             }
         }
-        assertTrue(bites > 6)
-        assertEquals(6, dug)
+        assertEquals(6, swarm.size)
+        assertTrue(bites > 6 * 60)
+    }
+
+    @Test fun weaponsKillTermitesInRange() {
+        val s = TermiteBrain.spawnSwarm(0f, 0f, 4, 1f, Random(3))
+        s[0].x = 10f; s[0].y = 10f
+        s[1].x = 50f; s[1].y = 10f
+        s[2].x = 100f; s[2].y = 100f
+        s[3].x = 12f; s[3].y = 30f
+        assertEquals(listOf(3, 0), TermiteBrain.hitAll(s, 10f, 15f, 20f))
+        // segment from (0,0) to (100,0): termites at y=10 are within 12
+        assertEquals(listOf(1, 0), TermiteBrain.hitSegment(s, 0f, 0f, 100f, 0f, 12f))
+        assertTrue(TermiteBrain.hitAll(s, 300f, 300f, 20f).isEmpty())
+    }
+
+    @Test fun distanceToSegment() {
+        assertEquals(5f, Geo.distToSegment(5f, 5f, 0f, 0f, 10f, 0f), 1e-4f)
+        assertEquals(5f, Geo.distToSegment(-3f, 4f, 0f, 0f, 10f, 0f), 1e-4f)
+        assertEquals(5f, Geo.distToSegment(3f, 4f, 0f, 0f, 0f, 0f), 1e-4f)
     }
 
     @Test fun hitTestFindsNearest() {

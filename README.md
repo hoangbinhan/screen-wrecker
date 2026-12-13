@@ -12,14 +12,19 @@ notification) and everything disappears. Your real screen is never touched.
 | Sledgehammer | tap | Spider-web crack, dent, flying glass |
 | Machine gun | hold and drag | Bullet holes at about 12 per second, muzzle flash, bouncing shells |
 | Flamethrower | hold and drag | Flames and smoke, scorch trail |
-| Bomb | tap (up to 5) | Ticking fuse, then a big blast that shakes the screen and sets off nearby bombs |
-| Lightning | tap | A bolt from the top of the screen, white flash, burn mark |
+| Bomb | tap (up to 5) | Ticking fuse, then a big blast that sets off nearby bombs |
+| Lightning | tap | A storm cloud appears and drops a bolt, white flash, burn mark |
 | Laser | hold and drag | A glowing melt line that cools down to a dark groove |
 | Chainsaw | hold and drag | Ragged cut with sparks; the motor revs while you move |
-| Termites | tap | A swarm that chews holes in the screen; tap a termite to squash it |
+| Termites | tap | A swarm that keeps chewing holes until you kill it: tap a termite, or hit it with any weapon |
+| Water gun | hold and drag | Washes the damage away where you spray, cools laser lines, defuses bombs, drowns termites |
 
-The bar also has **Clean** (broom: wipe everything), **Move** (put the bar at the top or bottom)
-and **Exit**. Hits in quick succession show a combo counter; the main screen shows your total hits.
+Every weapon is drawn in colour on the bar and in your hand: the hammer swings down, the guns and
+tools point at your finger while you hold.
+
+The bar also has **Hide** (eye: hide the layer so you can use the phone and open another screen; a
+round bubble brings it back with the damage still there), **Clean** (sparkle: wipe everything),
+**Move** (put the bar at the top or bottom) and **Exit**. The main screen shows your total hits.
 
 ## Install and test
 

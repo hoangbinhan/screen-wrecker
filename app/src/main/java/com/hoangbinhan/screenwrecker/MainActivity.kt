@@ -62,9 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.hoangbinhan.screenwrecker.core.WeaponId
-import com.hoangbinhan.screenwrecker.overlay.Icon
 import com.hoangbinhan.screenwrecker.overlay.WeaponBar
-import com.hoangbinhan.screenwrecker.overlay.WeaponIcons
+import com.hoangbinhan.screenwrecker.overlay.WeaponArt
 import com.hoangbinhan.screenwrecker.service.WreckService
 import com.hoangbinhan.screenwrecker.settings.WreckPrefs
 import com.hoangbinhan.screenwrecker.ui.Ember
@@ -246,6 +245,7 @@ private fun MainScreen(
                     HowLine("1", stringResource(R.string.main_how_1))
                     HowLine("2", stringResource(R.string.main_how_2))
                     HowLine("3", stringResource(R.string.main_how_3))
+                    HowLine("4", stringResource(R.string.main_how_4))
                 }
             }
 
@@ -321,7 +321,7 @@ private fun MainScreen(
 @Composable
 private fun Header() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBox(Icon.HAMMER, 56.dp, Ember.toArgb())
+        ArtBox(WeaponId.HAMMER, 60.dp)
         Spacer(Modifier.width(14.dp))
         Column {
             Text(stringResource(R.string.app_name), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Black)
@@ -346,7 +346,7 @@ private fun SectionTitle(text: String) {
 private fun WeaponGrid() {
     val weapons = WeaponId.entries
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        weapons.chunked(4).forEach { row ->
+        weapons.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 row.forEach { w ->
                     Column(
@@ -357,7 +357,7 @@ private fun WeaponGrid() {
                             .background(Panel)
                             .padding(vertical = 10.dp, horizontal = 4.dp),
                     ) {
-                        IconBox(Icon.of(w), 40.dp, Ink.toArgb())
+                        ArtBox(w, 48.dp)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             stringResource(WeaponBar.nameRes(w)),
@@ -375,18 +375,18 @@ private fun WeaponGrid() {
                         )
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
 @Composable
-private fun IconBox(icon: Icon, size: androidx.compose.ui.unit.Dp, color: Int) {
+private fun ArtBox(weapon: WeaponId, size: androidx.compose.ui.unit.Dp) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
         Canvas(Modifier.size(size)) {
             drawIntoCanvas { canvas ->
-                WeaponIcons.drawCached(canvas.nativeCanvas, icon, this.size.width / 2f, this.size.height / 2f, this.size.minDimension, color)
+                WeaponArt.drawIcon(canvas.nativeCanvas, weapon, this.size.width / 2f, this.size.height / 2f, this.size.minDimension)
             }
         }
     }

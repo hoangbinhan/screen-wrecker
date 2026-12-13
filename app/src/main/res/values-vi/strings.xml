@@ -8,6 +8,7 @@
     <string name="weapon_laser">Laser</string>
     <string name="weapon_chainsaw">Cưa máy</string>
     <string name="weapon_termites">Mối</string>
+    <string name="weapon_water_gun">Súng nước</string>
     <string name="hint_tap">chạm</string>
     <string name="hint_hold">giữ &amp; kéo</string>
 
@@ -24,7 +25,8 @@
     <string name="main_how_title">Cách chơi</string>
     <string name="main_how_1">Bấm Bắt đầu. Bạn sẽ về màn hình chính với một lớp trong suốt phủ lên trên.</string>
     <string name="main_how_2">Chọn vũ khí trên thanh, rồi chạm hoặc kéo để phá màn hình.</string>
-    <string name="main_how_3">Nút chổi xoá sạch mọi thứ. Nút cửa (hoặc Dừng ở thông báo) tắt lớp đập. Màn hình thật không bị ảnh hưởng gì.</string>
+    <string name="main_how_3">Nút lấp lánh xoá sạch mọi thứ. Nút X đỏ (hoặc Dừng ở thông báo) tắt lớp đập. Màn hình thật không bị ảnh hưởng gì.</string>
+    <string name="main_how_4">Nút con mắt ẩn lớp đập để bạn dùng điện thoại và mở màn hình khác. Chạm bong bóng tròn để hiện lại lớp đập.</string>
     <string name="main_weapons">Kho vũ khí</string>
     <string name="main_settings">Cài đặt</string>
     <string name="main_sound">Âm thanh</string>

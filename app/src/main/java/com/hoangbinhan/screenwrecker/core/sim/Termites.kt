@@ -5,7 +5,6 @@ import com.hoangbinhan.screenwrecker.core.geometry.gauss
 import com.hoangbinhan.screenwrecker.core.geometry.range
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -16,24 +15,13 @@ class Termite(
     var heading: Float,
     /** px per second */
     var speed: Float,
-    var lifeMs: Float,
     var nextBiteMs: Float,
 ) {
     /** Walking phase for leg animation. */
     var phase = 0f
-
-    /** Counts down from DIG_MS once life is over; the termite shrinks into the screen. */
-    var digMs = -1f
-
-    val isDigging: Boolean get() = digMs >= 0f
-    val isGone: Boolean get() = isDigging && digMs <= 0f
-
-    companion object {
-        const val DIG_MS = 450f
-    }
 }
 
-enum class TermiteEvent { NONE, BITE, DUG_IN }
+enum class TermiteEvent { NONE, BITE }
 
 object TermiteBrain {
 
@@ -46,7 +34,6 @@ object TermiteBrain {
                 y = cy + sin(a) * d,
                 heading = a,
                 speed = rng.range(38f, 75f) * dp,
-                lifeMs = rng.range(9000f, 14000f),
                 nextBiteMs = rng.range(500f, 1400f),
             )
         }
@@ -56,11 +43,6 @@ object TermiteBrain {
      * edge of the [width] x [height] area.
      */
     fun step(t: Termite, dtMs: Float, width: Float, height: Float, dp: Float, rng: Random): TermiteEvent {
-        if (t.isGone) return TermiteEvent.NONE
-        if (t.isDigging) {
-            t.digMs = max(0f, t.digMs - dtMs)
-            return if (t.digMs <= 0f) TermiteEvent.DUG_IN else TermiteEvent.NONE
-        }
         val dt = dtMs / 1000f
         t.heading += rng.gauss() * 2.2f * dt
         val margin = 24f * dp
@@ -71,11 +53,6 @@ object TermiteBrain {
         t.x = (t.x + cos(t.heading) * t.speed * dt).coerceIn(0f, width)
         t.y = (t.y + sin(t.heading) * t.speed * dt).coerceIn(0f, height)
         t.phase += t.speed * dt * 0.25f
-        t.lifeMs -= dtMs
-        if (t.lifeMs <= 0f) {
-            t.digMs = Termite.DIG_MS
-            return TermiteEvent.NONE
-        }
         t.nextBiteMs -= dtMs
         if (t.nextBiteMs <= 0f) {
             t.nextBiteMs = rng.range(700f, 1600f)
@@ -98,7 +75,6 @@ object TermiteBrain {
         var bestD = radius
         for (i in termites.indices) {
             val t = termites[i]
-            if (t.isDigging) continue
             val d = Geo.dist(x, y, t.x, t.y)
             if (d <= bestD) {
                 bestD = d
@@ -106,5 +82,25 @@ object TermiteBrain {
             }
         }
         return best
+    }
+
+    /** Indexes of every termite within [radius] of (x, y), highest index first (safe to remove in order). */
+    fun hitAll(termites: List<Termite>, x: Float, y: Float, radius: Float): List<Int> {
+        val out = ArrayList<Int>()
+        for (i in termites.indices.reversed()) {
+            val t = termites[i]
+            if (Geo.dist(x, y, t.x, t.y) <= radius) out += i
+        }
+        return out
+    }
+
+    /** Indexes of every termite within [radius] of the segment (x0, y0)-(x1, y1), highest first. */
+    fun hitSegment(termites: List<Termite>, x0: Float, y0: Float, x1: Float, y1: Float, radius: Float): List<Int> {
+        val out = ArrayList<Int>()
+        for (i in termites.indices.reversed()) {
+            val t = termites[i]
+            if (Geo.distToSegment(t.x, t.y, x0, y0, x1, y1) <= radius) out += i
+        }
+        return out
     }
 }

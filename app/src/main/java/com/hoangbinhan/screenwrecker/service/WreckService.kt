@@ -21,6 +21,7 @@ import com.hoangbinhan.screenwrecker.MainActivity
 import com.hoangbinhan.screenwrecker.R
 import com.hoangbinhan.screenwrecker.audio.SoundBank
 import com.hoangbinhan.screenwrecker.haptics.Haptics
+import com.hoangbinhan.screenwrecker.overlay.RestoreBubble
 import com.hoangbinhan.screenwrecker.overlay.SmashView
 import com.hoangbinhan.screenwrecker.settings.WreckPrefs
 
@@ -28,11 +29,18 @@ import com.hoangbinhan.screenwrecker.settings.WreckPrefs
  * Keeps the smash overlay alive while the user is on the home screen (spec 001, FR-001..FR-006).
  * Started by the app's Start button; stopped by the overlay's Exit button, the notification's
  * Stop action, or the app's Stop button. Removing the overlay leaves the real screen untouched.
+ * The bar's Hide button (spec 003 US1) makes the layer invisible and lets touches through, and shows
+ * a small [RestoreBubble] that brings it back.
  */
 class WreckService : Service() {
 
     private var windowManager: WindowManager? = null
     private var view: SmashView? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var bubble: RestoreBubble? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var bubbleX = -1
+    private var bubbleY = -1
     private var sounds: SoundBank? = null
     private var haptics: Haptics? = null
     private lateinit var prefs: WreckPrefs
@@ -88,7 +96,7 @@ class WreckService : Service() {
         val wm = windowManager ?: return
         val sb = SoundBank(this, prefs.soundOn).also { sounds = it }
         val hp = Haptics(this, prefs.vibrationOn).also { haptics = it }
-        val v = SmashView(this, prefs, sb, hp) { stopEverything() }
+        val v = SmashView(this, prefs, sb, hp, onExit = { stopEverything() }, onHide = { hideOverlay() })
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -110,6 +118,7 @@ class WreckService : Service() {
         try {
             wm.addView(v, params)
             view = v
+            this.params = params
             isRunning = true
         } catch (e: Exception) {
             sb.release()
@@ -119,9 +128,101 @@ class WreckService : Service() {
         }
     }
 
+    /** Hides the smash layer: invisible, touches pass through to the phone, damage is kept. */
+    private fun hideOverlay() {
+        val v = view ?: return
+        val p = params ?: return
+        v.setHidden(true)
+        p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        p.alpha = 0f
+        try {
+            windowManager?.updateViewLayout(v, p)
+        } catch (_: Exception) {
+        }
+        showBubble()
+    }
+
+    /** Brings the smash layer back exactly as it was. */
+    private fun showOverlayAgain() {
+        removeBubble()
+        val v = view ?: return
+        val p = params ?: return
+        p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        p.alpha = 1f
+        try {
+            windowManager?.updateViewLayout(v, p)
+        } catch (_: Exception) {
+        }
+        v.setHidden(false)
+    }
+
+    private fun showBubble() {
+        if (bubble != null) return
+        val wm = windowManager ?: return
+        val metrics = resources.displayMetrics
+        val b = RestoreBubble(
+            this,
+            onTap = { showOverlayAgain() },
+            onDrag = { dx, dy -> moveBubble(dx, dy) },
+            onDragEnd = { },
+        )
+        if (bubbleX < 0) {
+            bubbleX = metrics.widthPixels - b.sizePx - (8 * metrics.density).toInt()
+            bubbleY = metrics.heightPixels / 2 - b.sizePx / 2
+        }
+        val bp = WindowManager.LayoutParams(
+            b.sizePx,
+            b.sizePx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = bubbleX
+            y = bubbleY
+            title = "Screen Wrecker bubble"
+        }
+        try {
+            wm.addView(b, bp)
+            bubble = b
+            bubbleParams = bp
+        } catch (_: Exception) {
+            // Could not show the bubble: never leave the user without a way back.
+            showOverlayAgain()
+        }
+    }
+
+    private fun moveBubble(dx: Int, dy: Int) {
+        val b = bubble ?: return
+        val bp = bubbleParams ?: return
+        val m = resources.displayMetrics
+        bubbleX = (bp.x + dx).coerceIn(0, m.widthPixels - b.sizePx)
+        bubbleY = (bp.y + dy).coerceIn(0, m.heightPixels - b.sizePx)
+        bp.x = bubbleX
+        bp.y = bubbleY
+        try {
+            windowManager?.updateViewLayout(b, bp)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun removeBubble() {
+        val b = bubble ?: return
+        bubble = null
+        bubbleParams = null
+        try {
+            windowManager?.removeView(b)
+        } catch (_: Exception) {
+        }
+    }
+
     private fun removeOverlay() {
+        removeBubble()
         val v = view ?: return
         view = null
+        params = null
         v.flushHits()
         try {
             windowManager?.removeView(v)

@@ -4,20 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import com.hoangbinhan.screenwrecker.core.WeaponId
 
 /**
+ * Utility icons for the bar and the restore bubble (weapon pictures live in [WeaponArt]).
  * Every icon is a hand-written vector path in unit coordinates (-0.5..0.5), drawn in code. No icon
  * fonts or image files (constitution principle II).
  */
-enum class Icon {
-    HAMMER, MACHINE_GUN, FLAMETHROWER, BOMB, LIGHTNING, LASER, CHAINSAW, TERMITES,
-    CLEAN, MOVE, EXIT;
-
-    companion object {
-        fun of(w: WeaponId): Icon = valueOf(w.name)
-    }
-}
+enum class Icon { HIDE, SHOW, CLEAN, MOVE, EXIT }
 
 object WeaponIcons {
 
@@ -26,43 +19,6 @@ object WeaponIcons {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-    }
-
-    private val flame = Path().apply {
-        moveTo(0f, -0.46f)
-        cubicTo(0.22f, -0.2f, 0.4f, 0.02f, 0.32f, 0.24f)
-        cubicTo(0.24f, 0.44f, -0.24f, 0.44f, -0.32f, 0.24f)
-        cubicTo(-0.4f, 0.04f, -0.2f, -0.02f, -0.12f, -0.18f)
-        cubicTo(-0.06f, -0.06f, 0.02f, -0.1f, 0f, -0.46f)
-        close()
-    }
-    private val bolt = Path().apply {
-        moveTo(0.1f, -0.48f)
-        lineTo(-0.24f, 0.06f)
-        lineTo(-0.02f, 0.06f)
-        lineTo(-0.12f, 0.48f)
-        lineTo(0.26f, -0.1f)
-        lineTo(0.03f, -0.1f)
-        lineTo(0.16f, -0.48f)
-        close()
-    }
-    private val gun = Path().apply {
-        addRect(-0.46f, -0.12f, 0.22f, 0.04f, Path.Direction.CW)        // body
-        addRect(0.22f, -0.08f, 0.48f, -0.01f, Path.Direction.CW)        // barrel
-        addRect(-0.02f, 0.04f, 0.09f, 0.3f, Path.Direction.CW)          // magazine
-        moveTo(-0.3f, 0.04f); lineTo(-0.14f, 0.04f); lineTo(-0.2f, 0.36f); lineTo(-0.36f, 0.36f); close() // grip
-        addRect(-0.4f, -0.2f, -0.2f, -0.12f, Path.Direction.CW)         // sight rail
-    }
-    private val sawBody = Path().apply {
-        addRoundRect(-0.48f, -0.14f, -0.06f, 0.22f, 0.06f, 0.06f, Path.Direction.CW)
-    }
-    private val sawBar = Path().apply {
-        addRoundRect(-0.08f, -0.03f, 0.48f, 0.13f, 0.08f, 0.08f, Path.Direction.CW)
-        var x = -0.04f
-        while (x < 0.42f) {
-            moveTo(x, -0.03f); lineTo(x + 0.04f, -0.1f); lineTo(x + 0.08f, -0.03f); close()
-            x += 0.08f
-        }
     }
 
     private fun star(path: Path, cx: Float, cy: Float, r: Float) {
@@ -88,48 +44,21 @@ object WeaponIcons {
         c.translate(cx, cy)
         c.scale(size, size)
         when (icon) {
-            Icon.HAMMER -> {
-                c.rotate(-38f)
-                c.drawRoundRect(-0.05f, -0.12f, 0.05f, 0.5f, 0.04f, 0.04f, fill)
-                c.drawRoundRect(-0.3f, -0.36f, 0.3f, -0.1f, 0.05f, 0.05f, fill)
-            }
-            Icon.MACHINE_GUN -> c.drawPath(gun, fill)
-            Icon.FLAMETHROWER -> c.drawPath(flame, fill)
-            Icon.BOMB -> {
-                c.drawCircle(-0.06f, 0.1f, 0.3f, fill)
-                c.drawRect(-0.14f, -0.26f, 0.06f, -0.14f, fill)
-                line.strokeWidth = 0.06f
-                c.drawLine(-0.04f, -0.26f, 0.16f, -0.38f, line)
-                star(tmp.apply { rewind() }, 0.22f, -0.42f, 0.11f)
-                c.drawPath(tmp, fill)
-            }
-            Icon.LIGHTNING -> c.drawPath(bolt, fill)
-            Icon.LASER -> {
-                c.rotate(-40f)
-                c.drawRoundRect(-0.12f, 0.14f, 0.12f, 0.5f, 0.05f, 0.05f, fill)
-                line.strokeWidth = 0.09f
-                c.drawLine(0f, 0.12f, 0f, -0.36f, line)
-                star(tmp.apply { rewind() }, 0f, -0.4f, 0.14f)
-                c.drawPath(tmp, fill)
-            }
-            Icon.CHAINSAW -> {
-                c.drawPath(sawBody, fill)
-                c.drawPath(sawBar, fill)
-                line.strokeWidth = 0.07f
-                c.drawArc(-0.42f, -0.34f, -0.12f, -0.04f, 180f, 180f, false, line)
-            }
-            Icon.TERMITES -> {
-                line.strokeWidth = 0.05f
-                for (k in 0..2) {
-                    val y = -0.06f + k * 0.12f
-                    c.drawLine(0f, y, 0.3f, y - 0.08f + k * 0.08f, line)
-                    c.drawLine(0f, y, -0.3f, y - 0.08f + k * 0.08f, line)
+            Icon.HIDE, Icon.SHOW -> {
+                line.strokeWidth = 0.08f
+                val eye = tmp.apply {
+                    rewind()
+                    moveTo(-0.44f, 0f)
+                    quadTo(0f, -0.42f, 0.44f, 0f)
+                    quadTo(0f, 0.42f, -0.44f, 0f)
+                    close()
                 }
-                c.drawLine(0f, -0.3f, 0.14f, -0.46f, line)
-                c.drawLine(0f, -0.3f, -0.14f, -0.46f, line)
-                c.drawOval(-0.15f, 0.02f, 0.15f, 0.46f, fill)
-                c.drawOval(-0.1f, -0.16f, 0.1f, 0.06f, fill)
-                c.drawCircle(0f, -0.26f, 0.1f, fill)
+                c.drawPath(eye, line)
+                c.drawCircle(0f, 0f, 0.13f, fill)
+                if (icon == Icon.HIDE) {
+                    line.strokeWidth = 0.1f
+                    c.drawLine(-0.38f, -0.38f, 0.38f, 0.38f, line)
+                }
             }
             Icon.CLEAN -> c.drawPath(sparkles, fill)
             Icon.MOVE -> {

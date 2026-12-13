@@ -31,10 +31,6 @@ class Shockwave(val x: Float, val y: Float, val maxR: Float) {
     var ageMs = 0f
 }
 
-class ComboPopup(val text: String, val x: Float, val y: Float) {
-    var ageMs = 0f
-}
-
 class EffectsRenderer(private val dp: Float) {
 
     /** White radial "soft dot", tinted per draw via cached colour filters. All made in code. */
@@ -60,10 +56,6 @@ class EffectsRenderer(private val dp: Float) {
         strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
-    }
 
     /** Flame colour by age: white-hot → yellow → orange → red → smoke. */
     private val flamePalette = IntArray(16) { i ->
@@ -114,6 +106,10 @@ class EffectsRenderer(private val dp: Float) {
                 PKind.SHELL -> drawShell(c, p)
                 PKind.DEBRIS -> drawChunk(c, p, Color.rgb(48, 46, 44), Color.argb(160, 140, 140, 140))
                 PKind.SHARD -> drawChunk(c, p, Color.argb(170, 235, 245, 255), Color.argb(230, 255, 255, 255))
+                PKind.WATER -> {
+                    sprite(c, p.x, p.y, p.size * 1.6f, Color.rgb(90, 180, 255), (1f - t) * 0.55f)
+                    sprite(c, p.x, p.y, p.size * 0.6f, Color.rgb(225, 245, 255), (1f - t) * 0.9f)
+                }
             }
         }
     }
@@ -189,9 +185,7 @@ class EffectsRenderer(private val dp: Float) {
     }
 
     fun drawTermite(c: Canvas, t: Termite) {
-        val scale = if (t.isDigging) (t.digMs / Termite.DIG_MS).coerceIn(0f, 1f) else 1f
-        if (scale <= 0f) return
-        val u = dp * scale
+        val u = dp
         c.save()
         c.translate(t.x, t.y)
         c.rotate(Math.toDegrees(t.heading.toDouble()).toFloat() + 90f)
@@ -283,25 +277,33 @@ class EffectsRenderer(private val dp: Float) {
         c.drawCircle(s.x, s.y, 18f * dp + s.maxR * f, stroke)
     }
 
-    fun drawCombo(c: Canvas, p: ComboPopup, durationMs: Float) {
-        val f = (p.ageMs / durationMs).coerceIn(0f, 1f)
-        val a = if (f < 0.6f) 1f else (1f - f) / 0.4f
-        val y = p.y - 34f * dp * f
-        val pop = if (f < 0.12f) 0.7f + f / 0.12f * 0.4f else 1.1f - (f - 0.12f) * 0.12f
-        text.textSize = 30f * dp * pop
-        text.style = Paint.Style.STROKE
-        text.strokeWidth = 4f * dp
-        text.color = Color.BLACK
-        text.alpha = (a * 200).toInt()
-        c.drawText(p.text, p.x, y, text)
-        text.style = Paint.Style.FILL
-        text.color = Color.rgb(255, 214, 64)
-        text.alpha = (a * 255).toInt()
-        c.drawText(p.text, p.x, y, text)
-        text.textSize = 12f * dp
-        text.color = Color.WHITE
-        text.alpha = (a * 230).toInt()
-        c.drawText("COMBO", p.x, y - 30f * dp * pop, text)
+    /** Laser beam from the emitter to the burn point. */
+    fun drawBeam(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, nowMs: Long) {
+        val w = 1f + 0.2f * sin(nowMs / 15f)
+        stroke.color = Color.rgb(255, 40, 40)
+        stroke.alpha = 110
+        stroke.strokeWidth = 9f * dp * w
+        c.drawLine(x0, y0, x1, y1, stroke)
+        stroke.color = Color.rgb(255, 220, 220)
+        stroke.alpha = 255
+        stroke.strokeWidth = 2.5f * dp
+        c.drawLine(x0, y0, x1, y1, stroke)
+        sprite(c, x0, y0, 12f * dp * w, Color.rgb(120, 240, 255), 0.8f)
+    }
+
+    /** The water jet from the gun's nozzle to the finger. [wobble] animates the stream edge. */
+    fun drawWaterJet(c: Canvas, nx: Float, ny: Float, x: Float, y: Float, nowMs: Long) {
+        val wob = 1f + 0.12f * sin(nowMs / 37f)
+        stroke.color = Color.rgb(70, 160, 255)
+        stroke.alpha = 120
+        stroke.strokeWidth = 11f * dp * wob
+        c.drawLine(nx, ny, x, y, stroke)
+        stroke.color = Color.rgb(200, 235, 255)
+        stroke.alpha = 200
+        stroke.strokeWidth = 4f * dp
+        c.drawLine(nx, ny, x, y, stroke)
+        sprite(c, x, y, 26f * dp * wob, Color.rgb(120, 200, 255), 0.5f)
+        sprite(c, x, y, 10f * dp, Color.WHITE, 0.7f)
     }
 
     companion object {

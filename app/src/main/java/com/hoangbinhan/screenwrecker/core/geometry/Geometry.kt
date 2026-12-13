@@ -17,6 +17,16 @@ object Geo {
 
     fun angle(x0: Float, y0: Float, x1: Float, y1: Float): Float = atan2(y1 - y0, x1 - x0)
 
+    /** Distance from point (px, py) to the segment (x0, y0)-(x1, y1). */
+    fun distToSegment(px: Float, py: Float, x0: Float, y0: Float, x1: Float, y1: Float): Float {
+        val dx = x1 - x0
+        val dy = y1 - y0
+        val len2 = dx * dx + dy * dy
+        if (len2 < 1e-6f) return dist(px, py, x0, y0)
+        val t = (((px - x0) * dx + (py - y0) * dy) / len2).coerceIn(0f, 1f)
+        return dist(px, py, x0 + dx * t, y0 + dy * t)
+    }
+
     fun polar(cx: Float, cy: Float, r: Float, a: Float, out: FloatArray, index: Int) {
         out[index] = cx + cos(a) * r
         out[index + 1] = cy + sin(a) * r

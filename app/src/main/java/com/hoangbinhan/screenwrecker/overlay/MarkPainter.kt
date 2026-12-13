@@ -162,16 +162,34 @@ class MarkPainter(private val dp: Float) {
         c.drawPath(path, stroke)
     }
 
-    fun splat(c: Canvas, s: Shapes.Splat) {
+    /** A squashed bug. [burnt] gives the charred mark left by fire, laser and lightning. */
+    fun splat(c: Canvas, s: Shapes.Splat, burnt: Boolean = false) {
         path.rewind()
         appendPoly(s.outline, true)
-        fill.color = Color.argb(225, 190, 200, 90)
+        fill.color = if (burnt) Color.argb(235, 34, 24, 18) else Color.argb(225, 190, 200, 90)
         c.drawPath(path, fill)
-        stroke.color = Color.argb(220, 100, 110, 40)
+        stroke.color = if (burnt) Color.argb(200, 90, 50, 20) else Color.argb(220, 100, 110, 40)
         stroke.strokeWidth = 1.4f * dp
         c.drawPath(path, stroke)
-        fill.color = Color.argb(225, 175, 186, 80)
+        fill.color = if (burnt) Color.argb(220, 20, 14, 10) else Color.argb(225, 175, 186, 80)
         for (d in s.droplets) c.drawCircle(d[0], d[1], d[2], fill)
+    }
+
+    private val eraser = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+    }
+
+    /** Water: washes damage away with a soft round brush ([strength] 0..1 per dab). */
+    fun wash(c: Canvas, x: Float, y: Float, r: Float, strength: Float) {
+        val a = (strength.coerceIn(0f, 1f) * 255).toInt()
+        eraser.shader = RadialGradient(
+            x, y, r,
+            intArrayOf(Color.argb(a, 0, 0, 0), Color.argb(a * 3 / 4, 0, 0, 0), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        c.drawCircle(x, y, r, eraser)
+        eraser.shader = null
     }
 
     /** Faint scorched streak left by a lightning bolt. */
