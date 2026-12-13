@@ -2,6 +2,7 @@ package com.hoangbinhan.screenwrecker.core.audio
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
@@ -212,12 +213,11 @@ object SoundSynth {
      */
     private fun laserLoop(): FloatArray {
         val x = buf(1f)
-        var phase = 0f
         for (i in x.indices) {
-            val tt = t(i)
-            val f = 660f + 18f * sin(2f * PI.toFloat() * 7f * tt)
-            phase += 2f * PI.toFloat() * f / SAMPLE_RATE
-            x[i] = sin(phase) * 0.6f + sin(2f * phase) * 0.25f + sin(2f * PI.toFloat() * 110f * tt) * 0.25f
+            val tt = i.toDouble() / SAMPLE_RATE
+            // Phase of a 660 Hz tone wobbling +-18 Hz at 7 Hz, integrated exactly (no float drift).
+            val phase = 2.0 * PI * 660.0 * tt - (18.0 / 7.0) * cos(2.0 * PI * 7.0 * tt)
+            x[i] = (sin(phase) * 0.6 + sin(2.0 * phase) * 0.25 + sin(2.0 * PI * 110.0 * tt) * 0.25).toFloat()
         }
         return x
     }

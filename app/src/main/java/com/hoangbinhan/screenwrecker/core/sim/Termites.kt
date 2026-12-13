@@ -5,6 +5,7 @@ import com.hoangbinhan.screenwrecker.core.geometry.gauss
 import com.hoangbinhan.screenwrecker.core.geometry.range
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -55,8 +56,9 @@ object TermiteBrain {
      * edge of the [width] x [height] area.
      */
     fun step(t: Termite, dtMs: Float, width: Float, height: Float, dp: Float, rng: Random): TermiteEvent {
+        if (t.isGone) return TermiteEvent.NONE
         if (t.isDigging) {
-            t.digMs -= dtMs
+            t.digMs = max(0f, t.digMs - dtMs)
             return if (t.digMs <= 0f) TermiteEvent.DUG_IN else TermiteEvent.NONE
         }
         val dt = dtMs / 1000f

@@ -182,7 +182,11 @@ class SoundSynthTest {
     @Test fun loopsJoinWithoutBigJump() {
         for (sfx in SoundSynth.Sfx.entries.filter { it.loop }) {
             val x = SoundSynth.render(sfx)
-            assertTrue("$sfx seam", abs(x.last() - x.first()) < 0.35f)
+            // The wrap-around step must be no worse than the steps inside the sound itself.
+            var maxStep = 0f
+            for (i in 1 until x.size) maxStep = maxOf(maxStep, abs(x[i] - x[i - 1]))
+            val seam = abs(x.last() - x.first())
+            assertTrue("$sfx seam $seam > $maxStep", seam <= maxStep + 1e-4f)
         }
     }
 
