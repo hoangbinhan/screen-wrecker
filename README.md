@@ -1,0 +1,61 @@
+# Screen Wrecker
+
+A stress-relief toy for Android. Press **Start**, the app jumps to your real home screen and lays a
+clear layer over it. Pick a weapon from the floating bar and wreck the screen: cracks, bullet
+holes, scorch marks, explosions, sound and vibration. Press the exit button (or **Stop** in the
+notification) and everything disappears. Your real screen is never touched.
+
+## Weapons
+
+| Weapon | How to use | What happens |
+| --- | --- | --- |
+| Sledgehammer | tap | Spider-web crack, dent, flying glass |
+| Machine gun | hold and drag | Bullet holes at about 12 per second, muzzle flash, bouncing shells |
+| Flamethrower | hold and drag | Flames and smoke, scorch trail |
+| Bomb | tap (up to 5) | Ticking fuse, then a big blast that shakes the screen and sets off nearby bombs |
+| Lightning | tap | A bolt from the top of the screen, white flash, burn mark |
+| Laser | hold and drag | A glowing melt line that cools down to a dark groove |
+| Chainsaw | hold and drag | Ragged cut with sparks; the motor revs while you move |
+| Termites | tap | A swarm that chews holes in the screen; tap a termite to squash it |
+
+The bar also has **Clean** (broom: wipe everything), **Move** (put the bar at the top or bottom)
+and **Exit**. Hits in quick succession show a combo counter; the main screen shows your total hits.
+
+## Install and test
+
+### From GitHub (no Android Studio needed)
+
+1. Open the repository's **Actions** tab and the latest green **Android build** run on `master`.
+2. Download the artifact **screen-wrecker-debug-apk** (a zip) and unzip it.
+3. Copy `app-debug.apk` to the phone and open it. Allow "install unknown apps" for your file
+   manager or browser when Android asks.
+
+### From Android Studio
+
+Open the project, plug in a phone with USB debugging on, and press **Run**.
+
+### First run
+
+1. Tap **Start smashing**.
+2. On Android 13+ the app asks to show notifications (this gives you the Stop button; you can say no).
+3. Android opens **Display over other apps**: turn it on for Screen Wrecker and go back. The layer
+   opens by itself.
+4. On Xiaomi, Redmi or POCO, also turn on **Display pop-up windows while running in the background**
+   (the main screen has a button for it).
+
+## Build
+
+- JDK 17 or newer, Android SDK with platform 37.
+- `./gradlew testDebugUnitTest assembleDebug`
+- Every push to `master` runs the same in GitHub Actions and uploads the APK.
+
+## How the project is organised
+
+- Specs live in `specs/` and are written with [GitHub Spec Kit](https://github.com/github/spec-kit)
+  before code (`.specify/memory/constitution.md` has the project rules).
+- `app/src/main/java/.../core/` is plain Kotlin (geometry, weapons, particles, termites, sound
+  synthesis) and is covered by JUnit tests in `app/src/test/`.
+- `overlay/` draws everything; `service/WreckService.kt` owns the overlay window.
+- All art and sound is generated in code. See `ASSETS_LICENSES.md`.
+
+Screen Wrecker is an original app and is not affiliated with any other game.

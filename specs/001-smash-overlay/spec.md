@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-13
 
-**Status**: Approved for implementation
+**Status**: Implemented
 
 **Input**: Owner description (Vietnamese, summarized): "A stress-relief app for Android. Press Start,
 the app goes to the home screen, and the user smashes their real home screen directly (hammer, gun,
@@ -171,4 +171,4 @@ the bar between the bottom and the top of the screen so it never hides what they
 - The status bar and navigation bar stay above the overlay (system rule); users can always swipe home
   or pull the notification shade.
 - No ads, purchases or accounts in v1.
-- Target: Android 7.0+ (minSdk 24), tuned for Android 14/15/16.
+- Target: Android 8.0+ (minSdk 26), tuned for Android 14/15/16.

@@ -24,7 +24,7 @@ versions as the owner's Snow Screen app). No third-party libraries.
 
 **Testing**: JUnit 4 JVM unit tests for `core/*`; GitHub Actions runs them on every push (spec 002).
 
-**Target Platform**: Android 7.0+ (minSdk 24), compile/target SDK 37.
+**Target Platform**: Android 8.0+ (minSdk 26), compile/target SDK 37.
 
 **Project Type**: mobile-app (single `:app` module)
 

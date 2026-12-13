@@ -35,7 +35,7 @@ No internet permission, no analytics, no accounts, no data leaves the phone in v
 
 ## Platform Constraints
 
-- Android, Kotlin, minSdk 24, target the latest SDK used by the owner's other apps.
+- Android, Kotlin, minSdk 26, target the latest SDK used by the owner's other apps.
 - Overlay via `TYPE_APPLICATION_OVERLAY` from a foreground service (`specialUse` type, Android 14+).
 - Required permissions are explained in-app before the system screen opens.
 - UI text ships in English and Vietnamese.

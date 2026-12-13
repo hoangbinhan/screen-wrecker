@@ -1,7 +1,7 @@
 # Research: Smash Overlay v1
 
 ## R1. How to draw on top of the home screen
-- **Decision**: `WindowManager.addView` with `TYPE_APPLICATION_OVERLAY` (API 26+, `TYPE_PHONE` below),
+- **Decision**: `WindowManager.addView` with `TYPE_APPLICATION_OVERLAY` (minSdk 26, so no legacy window type),
   `FLAG_NOT_FOCUSABLE | FLAG_LAYOUT_IN_SCREEN | FLAG_HARDWARE_ACCELERATED`, `MATCH_PARENT`,
   `PixelFormat.TRANSLUCENT`, display cutout mode `SHORT_EDGES`, owned by a foreground service.
 - **Rationale**: Same proven approach as the owner's Snow Screen app. Not focusable, so Home/Back
@@ -37,8 +37,8 @@
 - **Rationale**: Low latency for short effects; supports looping.
 
 ## R6. Haptics
-- **Decision**: `VibrationEffect.createOneShot` / `createWaveform` with amplitudes on API 26+,
-  legacy `vibrate(ms)` below. `VIBRATE` is a normal permission.
+- **Decision**: `VibrationEffect.createOneShot` / `createWaveform` with amplitudes,
+  `VIBRATE` is a normal permission.
 
 ## R7. Going home after Start
 - **Decision**: Start the service, then launch `Intent.ACTION_MAIN` + `CATEGORY_HOME` with

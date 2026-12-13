@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written vector, made for this app: a crack burst for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M12,12L15,9L20,7M12,12L15,15L17,20M12,12L10,17L11,22M12,12L7,13L2,11M12,12L11,7L13,2M15,9L15,15L10,17L7,13L11,7Z" />
+</vector>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Screen Wrecker</string>
+
+    <string name="weapon_hammer">Sledgehammer</string>
+    <string name="weapon_machine_gun">Machine gun</string>
+    <string name="weapon_flamethrower">Flamethrower</string>
+    <string name="weapon_bomb">Bomb</string>
+    <string name="weapon_lightning">Lightning</string>
+    <string name="weapon_laser">Laser</string>
+    <string name="weapon_chainsaw">Chainsaw</string>
+    <string name="weapon_termites">Termites</string>
+    <string name="hint_tap">tap</string>
+    <string name="hint_hold">hold &amp; drag</string>
+
+    <string name="notif_channel">Smash overlay</string>
+    <string name="notif_channel_desc">Shown while the smash layer is on your screen.</string>
+    <string name="notif_title">Screen Wrecker is on</string>
+    <string name="notif_text">Smash away. Tap Stop to clean up and close.</string>
+    <string name="notif_stop">Stop</string>
+
+    <string name="main_tagline">Smash your screen. Nothing really breaks.</string>
+    <string name="main_start">Start smashing</string>
+    <string name="main_stop">Stop overlay</string>
+    <string name="main_running">The smash layer is on. Go to your home screen to use it.</string>
+    <string name="main_how_title">How it works</string>
+    <string name="main_how_1">Tap Start. You go to your home screen with a clear layer on top.</string>
+    <string name="main_how_2">Pick a weapon on the bar, then tap or drag to wreck the screen.</string>
+    <string name="main_how_3">The broom wipes everything. The door button (or Stop in the notification) closes the layer. Your real screen is never touched.</string>
+    <string name="main_weapons">Arsenal</string>
+    <string name="main_settings">Settings</string>
+    <string name="main_sound">Sound</string>
+    <string name="main_vibration">Vibration</string>
+    <string name="main_total_hits">Total hits: %1$s</string>
+    <string name="main_footer">All pictures and sounds are made by the app\'s own code. Not affiliated with any other game.</string>
+
+    <string name="perm_title">Allow drawing over other apps</string>
+    <string name="perm_text">Screen Wrecker needs the \"Display over other apps\" permission to put its smash layer over your home screen. It only draws while you use it and never reads what is on your screen.</string>
+    <string name="perm_open">Open settings</string>
+    <string name="perm_cancel">Not now</string>
+    <string name="perm_missing">The permission is still off, so the smash layer can\'t open.</string>
+
+    <string name="xiaomi_title">On Xiaomi, Redmi or POCO?</string>
+    <string name="xiaomi_text">Also turn on \"Display pop-up windows while running in the background\" in Other permissions, or the layer may not show.</string>
+    <string name="xiaomi_open">Open permissions</string>
+</resources>

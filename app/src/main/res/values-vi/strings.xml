@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weapon_hammer">Búa tạ</string>
+    <string name="weapon_machine_gun">Súng máy</string>
+    <string name="weapon_flamethrower">Súng phun lửa</string>
+    <string name="weapon_bomb">Bom</string>
+    <string name="weapon_lightning">Sét</string>
+    <string name="weapon_laser">Laser</string>
+    <string name="weapon_chainsaw">Cưa máy</string>
+    <string name="weapon_termites">Mối</string>
+    <string name="hint_tap">chạm</string>
+    <string name="hint_hold">giữ &amp; kéo</string>
+
+    <string name="notif_channel">Lớp đập màn hình</string>
+    <string name="notif_channel_desc">Hiện khi lớp đập đang bật trên màn hình.</string>
+    <string name="notif_title">Screen Wrecker đang bật</string>
+    <string name="notif_text">Đập thoải mái. Bấm Dừng để dọn sạch và tắt.</string>
+    <string name="notif_stop">Dừng</string>
+
+    <string name="main_tagline">Đập nát màn hình. Không có gì hỏng thật.</string>
+    <string name="main_start">Bắt đầu đập</string>
+    <string name="main_stop">Tắt lớp đập</string>
+    <string name="main_running">Lớp đập đang bật. Ra màn hình chính để dùng.</string>
+    <string name="main_how_title">Cách chơi</string>
+    <string name="main_how_1">Bấm Bắt đầu. Bạn sẽ về màn hình chính với một lớp trong suốt phủ lên trên.</string>
+    <string name="main_how_2">Chọn vũ khí trên thanh, rồi chạm hoặc kéo để phá màn hình.</string>
+    <string name="main_how_3">Nút chổi xoá sạch mọi thứ. Nút cửa (hoặc Dừng ở thông báo) tắt lớp đập. Màn hình thật không bị ảnh hưởng gì.</string>
+    <string name="main_weapons">Kho vũ khí</string>
+    <string name="main_settings">Cài đặt</string>
+    <string name="main_sound">Âm thanh</string>
+    <string name="main_vibration">Rung</string>
+    <string name="main_total_hits">Tổng số cú đập: %1$s</string>
+    <string name="main_footer">Mọi hình ảnh và âm thanh đều do chính code của app tạo ra. Không liên quan đến game nào khác.</string>
+
+    <string name="perm_title">Cho phép hiển thị trên ứng dụng khác</string>
+    <string name="perm_text">Screen Wrecker cần quyền \"Hiển thị trên các ứng dụng khác\" để đặt lớp đập lên màn hình chính. App chỉ vẽ khi bạn dùng và không bao giờ đọc nội dung màn hình.</string>
+    <string name="perm_open">Mở cài đặt</string>
+    <string name="perm_cancel">Để sau</string>
+    <string name="perm_missing">Quyền vẫn đang tắt nên chưa mở được lớp đập.</string>
+
+    <string name="xiaomi_title">Dùng Xiaomi, Redmi hay POCO?</string>
+    <string name="xiaomi_text">Hãy bật thêm \"Hiển thị cửa sổ bật lên khi chạy nền\" trong mục Quyền khác, nếu không lớp đập có thể không hiện.</string>
+    <string name="xiaomi_open">Mở quyền</string>
+</resources>
