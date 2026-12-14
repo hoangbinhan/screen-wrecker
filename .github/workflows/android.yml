@@ -28,6 +28,18 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-configuration-cache testDebugUnitTest --stacktrace
 
+      - name: Print art previews
+        # Spec 004: pictures rendered by ArtPreviewTest, printed as base64 so they can be
+        # reviewed from the build log.
+        if: always()
+        run: |
+          for f in app/build/art-preview/*.png; do
+            [ -f "$f" ] || continue
+            echo "=== ART-PREVIEW $(basename "$f")"
+            base64 -w 4000 "$f"
+            echo "=== END"
+          done
+
       - name: Build debug APK
         run: ./gradlew --no-configuration-cache assembleDebug --stacktrace
 

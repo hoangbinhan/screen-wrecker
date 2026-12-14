@@ -345,6 +345,9 @@ object WeaponArt {
     private val iconCache = HashMap<Long, Bitmap>()
     private var cloudCache: Sprite? = null
 
+    /** Pictures that are tools held in the hand (not bombs, clouds or bugs). */
+    fun isTool(w: WeaponId): Boolean = w != WeaponId.BOMB && w != WeaponId.LIGHTNING && w != WeaponId.TERMITES
+
     /** Length in design units used to size held pictures. */
     fun designLength(w: WeaponId): Float = bounds(w).width()
 
