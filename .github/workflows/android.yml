@@ -40,6 +40,26 @@ jobs:
             echo "=== END"
           done
 
+      - name: Print store graphics
+        # Spec 006 US4: Google Play listing pictures rendered by StoreGraphicsTest, printed as
+        # base64 so they can be reviewed and committed to store/play.
+        if: always()
+        run: |
+          for f in app/build/store/*; do
+            [ -f "$f" ] || continue
+            echo "=== STORE-ASSET $(basename "$f")"
+            base64 -w 4000 "$f"
+            echo "=== END"
+          done
+
+      - name: Upload store graphics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-store-graphics
+          path: app/build/store/
+          retention-days: 30
+
       - name: Build debug APK
         run: ./gradlew --no-configuration-cache assembleDebug --stacktrace
 

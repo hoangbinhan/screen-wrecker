@@ -106,6 +106,10 @@ class SmashView(
     private var recoilDp = 6f
     private var hidden = false
 
+    /** Spec 006: gatling barrel spin, in turns, and how fast it is spinning (0..1). */
+    private var spinPhase = 0f
+    private var spinSpeed = 0f
+
     private var flashAlpha = 0f
     private val flashPaint = Paint().apply { color = Color.WHITE }
     private var cleanFadeMs = -1f
@@ -135,8 +139,8 @@ class SmashView(
         bar.selected = weapon
         insetTop = systemDimen("status_bar_height")
         insetBottom = systemDimen("navigation_bar_height")
-        // Spec 005: machine-gun shells fall silently; only the few shotgun shells clink.
-        particles.onShellBounce = { p -> if (p.variant == 1) sounds.play(Sfx.SHELL, 0.35f, rng.range(0.9f, 1.15f), minGapMs = 45) }
+        // Spec 006: spent shells bounce silently for every gun, the shotgun included.
+        particles.onShellBounce = null
         isHapticFeedbackEnabled = false
     }
 
@@ -197,7 +201,7 @@ class SmashView(
         (fingerDown && owner == Owner.SMASH && weapon.mode == FireMode.CONTINUOUS) ||
             !particles.isEmpty || bombs.isNotEmpty() || termites.isNotEmpty() || bolts.isNotEmpty() ||
             hotLines.isNotEmpty() || shockwaves.isNotEmpty() || flashAlpha > 0f ||
-            cleanFadeMs >= 0f || swings.isNotEmpty() || clouds.isNotEmpty() || heldAlpha > 0f || recoilMs > 0f ||
+            cleanFadeMs >= 0f || swings.isNotEmpty() || clouds.isNotEmpty() || heldAlpha > 0f || recoilMs > 0f || spinSpeed > 0f ||
             rockets.isNotEmpty() || meteors.isNotEmpty() || glows.isNotEmpty() || paintballs.isNotEmpty()
 
     override fun onDraw(canvas: Canvas) {
@@ -361,6 +365,10 @@ class SmashView(
             i--
         }
         if (recoilMs > 0f) recoilMs = max(0f, recoilMs - dtMs)
+        // spin up quickly while the gatling fires, spin down slowly after
+        val firingGatling = fingerDown && owner == Owner.SMASH && weapon == WeaponId.MACHINE_GUN
+        spinSpeed = if (firingGatling) min(1f, spinSpeed + dtMs / 180f) else max(0f, spinSpeed - dtMs / 700f)
+        spinPhase = (spinPhase + spinSpeed * dtMs / SPIN_TURN_MS) % 1f
         val holding = fingerDown && owner == Owner.SMASH && weapon in HELD
         if (holding) {
             updateFacing(weapon, fingerX)
@@ -1316,6 +1324,9 @@ class SmashView(
             c, w, tx, ty, angle, mirror = angle < -90f, scale = HELD_SCALE * dp, alpha = heldAlpha,
             shadowLift = 12f * dp,
         )
+        if (w == WeaponId.MACHINE_GUN) {
+            WeaponArt.drawGatlingSpin(c, tx, ty, angle, angle < -90f, HELD_SCALE * dp, spinPhase, spinSpeed * heldAlpha)
+        }
     }
 
     // ---- water gun (spec 003 US3) --------------------------------------------------------------
@@ -1496,6 +1507,8 @@ class SmashView(
         const val PUMP_DELAY_MS = 320L
         const val WATER_R = 24f
         const val HELD_SCALE = 0.66f
+        /** Spec 006: one full barrel turn at top speed, in ms. */
+        const val SPIN_TURN_MS = 140f
         const val HAMMER_SCALE = 0.55f
 
         /** Tools drawn in the hand while the finger is down. */

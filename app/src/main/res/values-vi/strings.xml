@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="weapon_hammer">Búa tạ</string>
-    <string name="weapon_machine_gun">Súng máy</string>
+    <string name="weapon_machine_gun">Súng Gatling</string>
     <string name="weapon_flamethrower">Súng phun lửa</string>
     <string name="weapon_bomb">Bom</string>
     <string name="weapon_lightning">Sét</string>

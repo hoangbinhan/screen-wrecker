@@ -3,7 +3,7 @@
     <string name="app_name" translatable="false">Screen Wrecker</string>
 
     <string name="weapon_hammer">Sledgehammer</string>
-    <string name="weapon_machine_gun">Machine gun</string>
+    <string name="weapon_machine_gun">Gatling gun</string>
     <string name="weapon_flamethrower">Flamethrower</string>
     <string name="weapon_bomb">Bomb</string>
     <string name="weapon_lightning">Lightning</string>

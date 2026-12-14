@@ -94,7 +94,7 @@ object WeaponArt {
     /** Design-space bounds of each held picture (including outline). */
     private fun bounds(w: WeaponId): RectF = when (w) {
         WeaponId.HAMMER -> RectF(-32f, -62f, 212f, 6f)
-        WeaponId.MACHINE_GUN -> RectF(-212f, -30f, 4f, 60f)
+        WeaponId.MACHINE_GUN -> RectF(-216f, -46f, 4f, 62f)
         WeaponId.FLAMETHROWER -> RectF(-176f, -38f, 4f, 52f)
         WeaponId.LASER -> RectF(-190f, -39f, 6f, 54f)
         WeaponId.CHAINSAW -> RectF(-240f, -66f, 4f, 32f)
@@ -113,7 +113,7 @@ object WeaponArt {
     private fun drawDesign(c: Canvas, w: WeaponId) {
         when (w) {
             WeaponId.HAMMER -> hammer(c)
-            WeaponId.MACHINE_GUN -> machineGun(c)
+            WeaponId.MACHINE_GUN -> gatling(c)
             WeaponId.FLAMETHROWER -> flamethrower(c)
             WeaponId.LASER -> laser(c)
             WeaponId.CHAINSAW -> chainsaw(c)
@@ -148,30 +148,92 @@ object WeaponArt {
         flat(c, rr(10f, -40f, 18f, -18f, 2f), 0xFF8E96A1.toInt(), outline = true)
     }
 
-    private fun machineGun(c: Canvas) {
-        // stock
-        part(c, poly(-175f, -14f, -205f, -10f, -208f, 22f, -197f, 27f, -175f, 10f), 0xFFB0743A.toInt(), 0xFF6E4220.toInt())
-        // magazine (curved banana mag drawn as a quad)
-        part(c, poly(-150f, 12f, -128f, 12f, -120f, 50f, -142f, 56f), 0xFF454B54.toInt(), 0xFF1B1E23.toInt())
-        // grip
-        part(c, poly(-117f, 12f, -101f, 12f, -95f, 46f, -112f, 49f), 0xFF3A3F47.toInt(), 0xFF16181C.toInt())
-        // trigger
-        flat(c, rr(-128f, 12f, -124f, 24f, 2f), OUTLINE)
-        // body
-        part(c, rr(-178f, -18f, -108f, 13f, 5f), 0xFF5A616B.toInt(), 0xFF22252A.toInt())
-        flat(c, rr(-172f, -7f, -114f, -2f, 2f), 0xFFFF6A2B.toInt())
-        // top sight rail
-        part(c, rr(-162f, -26f, -124f, -18f, 2f), 0xFF3A3F47.toInt(), 0xFF1B1E23.toInt())
-        // shroud with cooling holes
-        part(c, rr(-122f, -12f, -66f, 9f, 4f), 0xFF454B54.toInt(), 0xFF1B1E23.toInt())
-        fill.color = 0xFF0C0D10.toInt()
-        for (x in floatArrayOf(-110f, -96f, -82f)) c.drawCircle(x, -1.5f, 3.5f, fill)
-        // barrel, front sight, muzzle
-        part(c, rr(-76f, -5f, -8f, 3f, 2f), 0xFFAEB5BF.toInt(), 0xFF4A4F57.toInt())
-        part(c, rr(-72f, -14f, -66f, -5f, 1f), 0xFF3A3F47.toInt(), 0xFF1B1E23.toInt())
-        part(c, rr(-12f, -8f, 0f, 6f, 2f), 0xFF5A616B.toInt(), 0xFF22252A.toInt())
-        shine(c, -170f, -14f, -114f, -14f)
-        shine(c, -70f, -3f, -14f, -3f, 1.5f, 140)
+    /** Spec 006: a gatling gun. Barrel cluster ends at the origin; motor and grips behind. */
+    private fun gatling(c: Canvas) {
+        val steelTop = 0xFFDDE3EA.toInt()
+        val steelBot = 0xFF59616B.toInt()
+        // carry handle over the receiver
+        thick(c, Path().apply { moveTo(-196f, -20f); cubicTo(-192f, -44f, -150f, -44f, -146f, -20f) }, 0xFF2B2E34.toInt(), 6f)
+        // ammo box hanging under the receiver, with a brass belt feeding the rotor
+        part(c, rr(-190f, 22f, -146f, 58f, 4f), 0xFF7E8C44.toInt(), 0xFF3E4820.toInt())
+        flat(c, rr(-184f, 34f, -152f, 39f, 1.5f), 0xFFF1C40F.toInt())
+        flat(c, rr(-172f, 22f, -164f, 28f, 1.5f), 0xFF2B2E34.toInt(), outline = true)
+        shine(c, -186f, 26f, -150f, 26f, 2f, 90)
+        val belt = Path().apply { moveTo(-152f, 27f); cubicTo(-144f, 34f, -134f, 30f, -130f, 16f) }
+        thick(c, belt, 0xFFE0A93A.toInt(), 6f)
+        val oldW = line.strokeWidth
+        line.color = 0xFF7A5414.toInt()
+        line.strokeWidth = 1.5f
+        for (t in floatArrayOf(0.2f, 0.45f, 0.7f)) {
+            val u = 1f - t
+            val x = u * u * u * -152f + 3f * u * u * t * -144f + 3f * u * t * t * -134f + t * t * t * -130f
+            val y = u * u * u * 27f + 3f * u * u * t * 34f + 3f * u * t * t * 30f + t * t * t * 16f
+            c.drawLine(x - 3f, y - 3f, x + 3f, y + 3f, line)
+        }
+        line.color = OUTLINE
+        line.strokeWidth = oldW
+        // pistol grip at the back
+        part(c, poly(-212f, 10f, -196f, 10f, -191f, 48f, -207f, 52f), 0xFF3A3F47.toInt(), 0xFF16181C.toInt())
+        // receiver and motor
+        part(c, rr(-204f, -22f, -146f, 22f, 9f), 0xFF6A717B.toInt(), 0xFF262A30.toInt())
+        flat(c, rr(-198f, -3f, -152f, 4f, 2f), 0xFFFF6A2B.toInt())
+        fill.color = 0xFF1B1E23.toInt()
+        for (x in floatArrayOf(-192f, -184f, -176f)) c.drawRoundRect(x, -16f, x + 4f, -8f, 1.5f, 1.5f, fill)
+        shine(c, -198f, -16f, -152f, -16f, 2.5f, 120)
+        // rotor housing (cylinder seen from the side)
+        part(c, rr(-150f, -19f, -122f, 19f, 5f), 0xFF8A929C.toInt(), 0xFF2F343B.toInt())
+        line.color = Color.argb(150, 20, 22, 26)
+        line.strokeWidth = 2f
+        for (x in floatArrayOf(-142f, -136f, -130f)) c.drawLine(x, -16f, x, 16f, line)
+        line.color = OUTLINE
+        line.strokeWidth = oldW
+        shine(c, -147f, -14f, -125f, -14f, 2f, 130)
+        // barrels: two behind (darker), three in front
+        for (yc in floatArrayOf(-4.5f, 4.5f)) part(c, rr(-124f, yc - 3f, -3f, yc + 3f, 2f), 0xFF7C848E.toInt(), 0xFF30353C.toInt())
+        for (yc in floatArrayOf(-9f, 0f, 9f)) {
+            part(c, rr(-124f, yc - 3.2f, -1f, yc + 3.2f, 2f), steelTop, steelBot)
+            shine(c, -120f, yc - 1.6f, -6f, yc - 1.6f, 1.2f, 150)
+            fill.color = 0xFF0C0D10.toInt()
+            c.drawRoundRect(-3f, yc - 1.6f, 0f, yc + 1.6f, 1f, 1f, fill)
+        }
+        // clamps holding the barrels together
+        for (x in floatArrayOf(-80f, -24f)) {
+            part(c, rr(x, -15f, x + 8f, 15f, 3f), 0xFF4A5059.toInt(), 0xFF1B1E23.toInt())
+            shine(c, x + 2f, -12f, x + 2f, 12f, 1.5f, 110)
+        }
+    }
+
+    /**
+     * Spec 006: bright streaks that run across the gatling barrels to show them spinning, drawn on
+     * top of the held picture with the same placement as [drawHeld]. [phase] is in turns.
+     */
+    fun drawGatlingSpin(
+        c: Canvas, x: Float, y: Float, degrees: Float, mirror: Boolean, scale: Float, phase: Float, strength: Float,
+    ) {
+        if (strength <= 0.02f) return
+        c.save()
+        c.translate(x, y)
+        c.rotate(degrees)
+        if (mirror) c.scale(1f, -1f)
+        c.scale(scale, scale)
+        val oldW = line.strokeWidth
+        val oldC = line.color
+        line.strokeWidth = 2.2f
+        for (k in 0 until 3) {
+            var f = (phase + k / 3f) % 1f
+            if (f < 0f) f += 1f
+            // a streak sweeps from the top barrel to the bottom one, fading at the edges
+            val yy = -12f + f * 24f
+            val a = (kotlin.math.sin(f * Math.PI).toFloat() * 200f * strength).toInt().coerceIn(0, 255)
+            line.color = Color.argb(a, 255, 255, 255)
+            for (seg in floatArrayOf(-118f, -72f, -16f)) {
+                val end = if (seg == -118f) -82f else if (seg == -72f) -26f else -4f
+                c.drawLine(seg, yy, end, yy, line)
+            }
+        }
+        line.strokeWidth = oldW
+        line.color = oldC
+        c.restore()
     }
 
     private fun flamethrower(c: Canvas) {
