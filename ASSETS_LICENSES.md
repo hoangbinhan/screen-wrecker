@@ -31,15 +31,20 @@ What was checked, and what was found:
   (`core/audio/SoundSynth.kt`). No recording or sample is used.
 - **Fonts**: none bundled; the app uses the phone's system font.
 - **The built APK**: the CI step "List media in the APK" prints every file in the APK that is not
-  code, and lists any image, sound or font file. Libraries below ship code only.
+  code. The check on 14 Dec 2026 found no sound, video or font file, and no picture made for
+  this project. The only pictures inside the APK are a few tiny notification background PNGs
+  (`notification_bg_*.9.png`, `notification_oversize_large_icon_bg.png`,
+  `notify_panel_notification_icon_bg.png`) that ship inside AndroidX Core, plus the native
+  library `libandroidx.graphics.path.so` from AndroidX Graphics. Both are Apache License 2.0,
+  which allows use in apps, including paid ones.
 - **Name**: "Screen Wrecker" is the app's own name; nothing from "Desktop Destroyer" or any other
   game is used (name, art, sounds, levels or look).
 
-## Libraries (code, not assets)
+## Libraries
 
 | Library | License |
 | --- | --- |
-| AndroidX (Core, Activity, Lifecycle, Compose, Material 3) | Apache License 2.0 |
+| AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Graphics); Core ships the small notification background PNGs above | Apache License 2.0 |
 | Kotlin standard library | Apache License 2.0 |
 | JUnit 4 (tests only, not shipped) | Eclipse Public License 1.0 |
 | Robolectric (tests only, renders the art previews in CI; not shipped) | MIT |

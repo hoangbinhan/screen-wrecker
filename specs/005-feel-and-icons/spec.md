@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: The owner tested v3 and sent eight changes (Vietnamese, translated):
 1. Check the assets and sounds for copyright problems.
