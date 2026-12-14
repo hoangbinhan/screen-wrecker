@@ -64,7 +64,7 @@ specs/001-smash-overlay/
 ### Source Code
 
 ```text
-app/src/main/java/com/hoangbinhan/screenwrecker/
+app/src/main/java/com/screenwrecker/app/
 ├── MainActivity.kt            # Compose main screen, permission flow, Start
 ├── ui/                        # Theme, weapon icon composables
 ├── service/WreckService.kt    # Foreground service + overlay window
@@ -83,7 +83,7 @@ app/src/main/java/com/hoangbinhan/screenwrecker/
     ├── combo/ComboTracker.kt
     ├── sim/                   # Particle & termite simulation math
     └── audio/                 # SoundSynth + WavWriter
-app/src/test/java/com/hoangbinhan/screenwrecker/core/  # JVM tests
+app/src/test/java/com/screenwrecker/app/core/  # JVM tests
 ```
 
 **Structure Decision**: single `:app` module; the `core` package boundary (no `android.*`) gives

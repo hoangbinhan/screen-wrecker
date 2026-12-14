@@ -4,17 +4,17 @@ plugins {
 }
 
 android {
-    namespace = "com.hoangbinhan.screenwrecker"
+    namespace = "com.screenwrecker.app"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.hoangbinhan.screenwrecker"
+        applicationId = "com.screenwrecker.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1"
     }
 
     buildTypes {
