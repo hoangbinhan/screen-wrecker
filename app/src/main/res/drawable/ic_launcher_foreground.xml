@@ -1,24 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hand-written vector, made for this app (see ASSETS_LICENSES.md): a phone with a cracked screen. -->
+<!-- Hand-written vector, made for this app (spec 005, see ASSETS_LICENSES.md):
+     a sledgehammer smashing a phone screen into cracks and sparks. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FF0F0D12"
-        android:pathData="M41,26h26a5,5 0,0 1,5 5v46a5,5 0,0 1,-5 5h-26a5,5 0,0 1,-5 -5v-46a5,5 0,0 1,5 -5z" />
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.4"
-        android:fillColor="#00000000"
-        android:pathData="M41,26h26a5,5 0,0 1,5 5v46a5,5 0,0 1,-5 5h-26a5,5 0,0 1,-5 -5v-46a5,5 0,0 1,5 -5z" />
-    <path
-        android:strokeColor="#FFFF6A2B"
-        android:strokeWidth="1.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000"
-        android:pathData="M57,47L63,43L71,40M57,47L62,54L65,61L71,66M57,47L54,57L56,65L52,81M57,47L49,49L42,46L37,49M57,47L55,39L59,32L57,27M63,43L62,54L54,57L49,49L55,39Z" />
-    <path android:fillColor="#FFFFD23F" android:pathData="M57,47m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+    <!-- phone, tilted -->
+    <group android:pivotX="50" android:pivotY="60" android:rotation="-12">
+        <path android:fillColor="#55000000" android:pathData="M35.5,33h31a6,6 0,0 1,6 6v46a6,6 0,0 1,-6 6h-31a6,6 0,0 1,-6 -6v-46a6,6 0,0 1,6 -6z" />
+        <path android:fillColor="#FF16131C" android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+            android:pathData="M33.5,30h31a6,6 0,0 1,6 6v46a6,6 0,0 1,-6 6h-31a6,6 0,0 1,-6 -6v-46a6,6 0,0 1,6 -6z" />
+        <path android:pathData="M33,35h32v46h-32z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="33" android:startY="35" android:endX="65" android:endY="81">
+                    <item android:offset="0" android:color="#FF3B6CD6" />
+                    <item android:offset="1" android:color="#FF6A2FB0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+    <!-- cracks spreading from the hit -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="#00000000" android:pathData="M48,58L42.6,50.2L36,40M48,58L56.5,50.2L62,38M48,58L58.2,62.1L66,62M48,58L50.6,69.8L58,82M48,58L46.2,71.7L40,84M48,58L42.5,60.1L33,66M48,58L49.8,45.7L52,36" />
+    <path android:strokeColor="#CCFFFFFF" android:strokeWidth="1.1" android:strokeLineJoin="round"
+        android:fillColor="#00000000" android:pathData="M45.6,54.5L51.8,54.5L52.6,59.9L49.2,63.3L47.2,64.2L45.5,58.9L48.8,52.5ZM42.6,50.2L56.5,50.2L58.2,62.1L50.6,69.8L46.2,71.7L42.5,60.1L49.8,45.7Z" />
+    <!-- impact burst -->
+    <path android:fillColor="#FFFFE14D" android:pathData="M60.8,60.3L52.2,60.7L55.5,68.6L49.1,62.9L45.7,70.8L45.3,62.2L37.4,65.5L43.1,59.1L35.2,55.7L43.8,55.3L40.5,47.4L46.9,53.1L50.3,45.2L50.7,53.8L58.6,50.5L52.9,56.9Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M53.1,61.2L49.5,60.1L49.3,63.8L47.6,60.6L44.8,63.1L45.9,59.5L42.2,59.3L45.4,57.6L42.9,54.8L46.5,55.9L46.7,52.2L48.4,55.4L51.2,52.9L50.1,56.5L53.8,56.7L50.6,58.4Z" />
+    <!-- flying glass shards and sparks -->
+    <path android:fillColor="#FFE8F6FF" android:pathData="M27,47l5,-3l-1,5z M25,61l5,1l-4,3z M37,76l3,4l-5,0z M31,37l3,-4l1,4z" />
+    <path android:fillColor="#FFFFE14D" android:pathData="M31.2,53.0L28.7,53.7L28.0,56.2L27.3,53.7L24.8,53.0L27.3,52.3L28.0,49.8L28.7,52.3ZM42.4,32.9L40.4,32.8L39.1,34.4L39.2,32.4L37.6,31.1L39.6,31.2L40.9,29.6L40.8,31.6ZM36.4,84.4L34.5,84.7L33.6,86.4L33.3,84.5L31.6,83.6L33.5,83.3L34.4,81.6L34.7,83.5Z" />
+    <!-- sledgehammer, head down on the hit, handle up to the right -->
+    <group android:pivotX="56" android:pivotY="52" android:rotation="38" android:translateX="2" android:translateY="-2">
+        <path android:pathData="M53,14h6v28h-6z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="53" android:startY="0" android:endX="59" android:endY="0">
+                    <item android:offset="0" android:color="#FFE0A060" />
+                    <item android:offset="1" android:color="#FF8A5326" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FF2B2B30" android:pathData="M52.5,14h7v4h-7z M52.5,21h7v3h-7z" />
+        <path android:strokeColor="#FF1A1A1E" android:strokeWidth="1.4" android:pathData="M42.5,38h27a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2h-27a2,2 0,0 1,-2 -2v-10a2,2 0,0 1,2 -2z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="38" android:endX="0" android:endY="52">
+                    <item android:offset="0" android:color="#FFE9EDF2" />
+                    <item android:offset="0.5" android:color="#FF9AA3AE" />
+                    <item android:offset="1" android:color="#FF5A626C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#99FFFFFF" android:pathData="M43,39.5h25v2.5h-25z" />
+    </group>
 </vector>

@@ -1,10 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hand-written vector, made for this app (see ASSETS_LICENSES.md). -->
+<!-- Hand-written vector, made for this app (spec 005, see ASSETS_LICENSES.md): hot burst background. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FF1E1A22" android:pathData="M0,0h108v108h-108z" />
-    <path android:fillColor="#FF2A2430" android:pathData="M0,70L108,40V108H0Z" />
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="50"
+                android:centerY="52"
+                android:gradientRadius="76">
+                <item android:offset="0" android:color="#FFFFC23A" />
+                <item android:offset="0.38" android:color="#FFFF7A1F" />
+                <item android:offset="0.75" android:color="#FFE0302A" />
+                <item android:offset="1" android:color="#FF8E1430" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#2EFFFFFF" android:pathData="M54,54L143.3,43.0L143.3,65.0ZM54,54L136.8,89.2L125.9,108.2ZM54,54L108.2,125.9L89.2,136.8ZM54,54L65.0,143.3L43.0,143.3ZM54,54L18.8,136.8L-0.2,125.9ZM54,54L-17.9,108.2L-28.8,89.2ZM54,54L-35.3,65.0L-35.3,43.0ZM54,54L-28.8,18.8L-17.9,-0.2ZM54,54L-0.2,-17.9L18.8,-28.8ZM54,54L43.0,-35.3L65.0,-35.3ZM54,54L89.2,-28.8L108.2,-17.9ZM54,54L125.9,-0.2L136.8,18.8Z" />
 </vector>

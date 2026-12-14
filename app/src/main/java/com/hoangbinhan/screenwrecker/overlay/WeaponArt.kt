@@ -277,6 +277,13 @@ object WeaponArt {
     }
 
     private fun bomb(c: Canvas) {
+        bombBody(c)
+        thick(c, Path().apply { moveTo(0f, -30f); cubicTo(4f, -44f, 16f, -46f, 22f, -54f) }, 0xFFB98A50.toInt(), 3f)
+        spark(c, 24f, -56f, 11f)
+    }
+
+    /** The bomb without its fuse cord: ball, highlight and cap (spec 005 dropped bomb). */
+    private fun bombBody(c: Canvas) {
         fill.shader = RadialGradient(-14f, 0f, 46f, 0xFF4A4A58.toInt(), 0xFF0B0B0F.toInt(), Shader.TileMode.CLAMP)
         c.drawCircle(0f, 12f, 34f, fill)
         fill.shader = null
@@ -284,8 +291,6 @@ object WeaponArt {
         fill.color = Color.argb(120, 255, 255, 255)
         c.drawOval(-22f, -10f, -6f, 2f, fill)
         part(c, rr(-11f, -30f, 11f, -19f, 3f), 0xFF7A7F88.toInt(), 0xFF3A3F47.toInt())
-        thick(c, Path().apply { moveTo(0f, -30f); cubicTo(4f, -44f, 16f, -46f, 22f, -54f) }, 0xFFB98A50.toInt(), 3f)
-        spark(c, 24f, -56f, 11f)
     }
 
     private fun spark(c: Canvas, x: Float, y: Float, r: Float) {
@@ -641,6 +646,9 @@ object WeaponArt {
     /** Length in design units used to size held pictures. */
     fun designLength(w: WeaponId): Float = bounds(w).width()
 
+    /** Height in design units (across the long axis). */
+    fun designHeight(w: WeaponId): Float = bounds(w).height()
+
     private fun withShadow(s: Sprite, blurPx: Float): Sprite {
         if (blurPx < 0.5f) return s
         val p = Paint().apply { maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL) }
@@ -722,6 +730,31 @@ object WeaponArt {
         val b = RectF(-36f, -36f, 36f, 36f)
         val scale = sizePx / 66f
         drawSprite(c, extra(2, quant(scale), b) { rock(it) }, x, y, degrees, false, 1f, shadowLift)
+    }
+
+    /**
+     * The live bomb body (no fuse cord) with the ball's centre at (x, y), [radiusPx] the ball radius.
+     * [sx]/[sy] stretch it for the squash on landing, anchored at the bottom of the ball.
+     */
+    fun drawBombBody(c: Canvas, x: Float, y: Float, radiusPx: Float, sx: Float = 1f, sy: Float = 1f) {
+        val b = RectF(-36f, -32f, 36f, 48f)
+        val scale = radiusPx / 34f
+        val s = extra(3, quant(scale), b) { bombBody(it) }
+        val bottom = y + radiusPx
+        c.save()
+        c.scale(sx, sy, x, bottom)
+        drawSprite(c, s, x, y - 12f * quant(scale), 0f, false, 1f, 0f)
+        c.restore()
+    }
+
+    /** Where the fuse cord leaves the cap, relative to the ball centre, in units of the ball radius. */
+    fun bombFuse(t: Float, out: FloatArray) {
+        // cubic from (0,-30) via (4,-44), (16,-46) to (22,-54); ball centre at (0,12), radius 34
+        val u = 1f - t
+        val x = 3f * u * u * t * 4f + 3f * u * t * t * 16f + t * t * t * 22f
+        val y = u * u * u * -30f + 3f * u * u * t * -44f + 3f * u * t * t * -46f + t * t * t * -54f
+        out[0] = x / 34f
+        out[1] = (y - 12f) / 34f
     }
 
     /** Rounds a scale so cached sprites are reused instead of re-rendered every size. */

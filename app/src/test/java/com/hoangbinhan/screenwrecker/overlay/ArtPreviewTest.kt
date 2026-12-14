@@ -232,4 +232,76 @@ class ArtPreviewTest {
         bar.draw(c2)
         save(bmp2, "bar2.png")
     }
+
+    @Test
+    fun launcherIcon() {
+        // Spec 005: the adaptive launcher icon in a circle mask, a rounded square, and the themed
+        // (monochrome) version.
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val size = 300
+        val bmp = Bitmap.createBitmap(size * 3 + 80, size + 40, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(230, 232, 238))
+        val full = (size * 108f / 72f).toInt()
+        val off = (full - size) / 2
+        fun layers(dst: Canvas, ids: IntArray, tint: Int?) {
+            for (id in ids) {
+                val d = app.getDrawable(id)!!
+                d.setBounds(-off, -off, full - off, full - off)
+                if (tint != null) d.setTint(tint)
+                d.draw(dst)
+            }
+        }
+        for (k in 0 until 3) {
+            val icon = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val ic = Canvas(icon)
+            if (k < 2) {
+                layers(ic, intArrayOf(com.hoangbinhan.screenwrecker.R.drawable.ic_launcher_background, com.hoangbinhan.screenwrecker.R.drawable.ic_launcher_foreground), null)
+            } else {
+                ic.drawColor(Color.rgb(40, 52, 70))
+                layers(ic, intArrayOf(com.hoangbinhan.screenwrecker.R.drawable.ic_launcher_monochrome), Color.rgb(190, 215, 255))
+            }
+            val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val mc = Canvas(mask)
+            val mp = Paint(Paint.ANTI_ALIAS_FLAG)
+            if (k == 1) mc.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), size * 0.22f, size * 0.22f, mp)
+            else mc.drawCircle(size / 2f, size / 2f, size / 2f, mp)
+            mp.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            ic.drawBitmap(mask, 0f, 0f, mp)
+            c.drawBitmap(icon, 20f + k * (size + 20f), 20f, null)
+        }
+        save(bmp, "launcher.png")
+    }
+
+    @Test
+    fun feelScene() {
+        // Spec 005: a dropped bomb at three moments, paintballs in flight, a gathering storm, a big swarm.
+        val w = 900
+        val h = 600
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        wallpaper(c, w, h)
+        val fx = EffectsRenderer(dp)
+        val falling = Bomb(120f, 420f, 1500f, 1500f, dropHeightPx = 110f * dp)
+        fx.drawBomb(c, falling, 0L)
+        val landing = Bomb(240f, 420f, 1300f, 1500f)
+        landing.drop.squash = 1f
+        fx.drawBomb(c, landing, 0L)
+        val resting = Bomb(360f, 420f, 400f, 1500f)
+        fx.drawBomb(c, resting, 0L)
+        for (k in 0 until 4) {
+            fx.drawPaintball(c, 520f + k * 40f, 460f - k * 30f, (5.5f + k * 0.8f) * dp, EffectsRenderer.PAINT_COLORS[k])
+        }
+        c.save()
+        c.scale(0.9f, 0.9f, 700f, 90f)
+        WeaponArt.drawCloud(c, 670f, 96f, 120f * dp, 0.85f)
+        WeaponArt.drawCloud(c, 700f, 90f, 150f * dp, 1f)
+        c.restore()
+        fx.drawCloudFlicker(c, 690f, 94f, 46f * dp, 0.55f)
+        val rng = Random(3)
+        for (k in 0 until 60) {
+            fx.drawTermite(c, Termite(560f + rng.nextFloat() * 300f, 220f + rng.nextFloat() * 120f, rng.nextFloat() * 6.28f, 0f, 1000f))
+        }
+        save(bmp, "feel.png")
+    }
 }

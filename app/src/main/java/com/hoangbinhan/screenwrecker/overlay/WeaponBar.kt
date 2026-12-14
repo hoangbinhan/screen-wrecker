@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
@@ -57,6 +58,16 @@ class WeaponBar(private val context: Context, private val dp: Float) {
     }
     private val highlightFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(80, 255, 107, 53) }
     private val tmpRect = RectF()
+
+    // Spec 005: each weapon sits on a glossy tile of its own colour; the selected one glows.
+    private val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tileShine = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tileEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tileShaders = HashMap<WeaponId, LinearGradient>()
+    private var shineShader: LinearGradient? = null
+    private val tileMatrix = Matrix()
+    private var tileH = 1f
     private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 255, 255, 255) }
     private val exitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(214, 48, 49) }
     private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -93,7 +104,21 @@ class WeaponBar(private val context: Context, private val dp: Float) {
         scrollX = scrollX.coerceIn(0f, maxScroll)
         placeSlots()
         if (maxScroll > 0f) scrollToSelected()
-        iconPx = minOf(slotW * 0.86f, rowH * 0.74f)
+        iconPx = minOf(slotW * 0.9f, rowH * 0.78f)
+        tileH = rowH - 6f * dp
+        tileShaders.clear()
+        for (w in weapons) {
+            val col = tileColor(w)
+            tileShaders[w] = LinearGradient(
+                0f, 0f, 0f, tileH,
+                intArrayOf(shade(col, 1.25f, 235), shade(col, 0.85f, 225), shade(col, 0.45f, 230)),
+                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+            )
+        }
+        shineShader = LinearGradient(
+            0f, 0f, 0f, tileH * 0.5f, Color.argb(110, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP,
+        )
+        tileEdge.strokeWidth = 1f * dp
         label.textSize = 14f * dp
         hint.textSize = 11f * dp
         border.strokeWidth = 1f * dp
@@ -184,6 +209,30 @@ class WeaponBar(private val context: Context, private val dp: Float) {
         }
     }
 
+    /** Tile colour for each kind of weapon. */
+    private fun tileColor(w: WeaponId): Int = when (w) {
+        WeaponId.HAMMER -> 0xFFE0692B.toInt()
+        WeaponId.MACHINE_GUN, WeaponId.SHOTGUN -> 0xFFC73A3A.toInt()
+        WeaponId.FLAMETHROWER -> 0xFFE8501F.toInt()
+        WeaponId.BOMB, WeaponId.ROCKET -> 0xFFD99A1E.toInt()
+        WeaponId.LIGHTNING -> 0xFF6A4BD6.toInt()
+        WeaponId.METEOR -> 0xFFB8431C.toInt()
+        WeaponId.LASER -> 0xFF1FA7B8.toInt()
+        WeaponId.CHAINSAW -> 0xFFE0A21F.toInt()
+        WeaponId.CLAW -> 0xFF8E3CC9.toInt()
+        WeaponId.FREEZE -> 0xFF3DA9E8.toInt()
+        WeaponId.PAINT -> 0xFFE0408C.toInt()
+        WeaponId.TERMITES -> 0xFF4E9E3A.toInt()
+        WeaponId.WATER_GUN -> 0xFF2F72D8.toInt()
+    }
+
+    private fun shade(color: Int, k: Float, alpha: Int): Int = Color.argb(
+        alpha.coerceIn(0, 255),
+        (Color.red(color) * k).toInt().coerceIn(0, 255),
+        (Color.green(color) * k).toInt().coerceIn(0, 255),
+        (Color.blue(color) * k).toInt().coerceIn(0, 255),
+    )
+
     fun draw(c: Canvas) {
         val r = 18f * dp
         // weapons row
@@ -199,11 +248,28 @@ class WeaponBar(private val context: Context, private val dp: Float) {
             val inset = 3f * dp
             tmpRect.set(s.left + inset, s.top + inset, s.right - inset, s.bottom - inset)
             val rr = 12f * dp
-            if (weapons[i] == selected) {
-                c.drawRoundRect(tmpRect, rr, rr, highlightFill)
-                c.drawRoundRect(tmpRect, rr, rr, highlight)
-            } else if (pressed == i && !dragging) c.drawRoundRect(tmpRect, rr, rr, pressPaint)
-            WeaponArt.drawIcon(c, weapons[i], cx, cy, iconPx)
+            val w = weapons[i]
+            val sel = w == selected
+            if (sel) {
+                // soft coloured glow around the selected tile (layered, works without blur filters)
+                val col = tileColor(w)
+                for (k in 3 downTo 1) {
+                    val g = k * 2.2f * dp
+                    glowPaint.color = shade(col, 1.3f, 38 + (3 - k) * 30)
+                    c.drawRoundRect(tmpRect.left - g, tmpRect.top - g, tmpRect.right + g, tmpRect.bottom + g, rr + g, rr + g, glowPaint)
+                }
+            }
+            tileMatrix.setTranslate(0f, tmpRect.top)
+            tileShaders[w]?.let { it.setLocalMatrix(tileMatrix); tilePaint.shader = it }
+            tilePaint.alpha = if (sel) 255 else 205
+            c.drawRoundRect(tmpRect, rr, rr, tilePaint)
+            shineShader?.let { it.setLocalMatrix(tileMatrix); tileShine.shader = it }
+            c.drawRoundRect(tmpRect.left + 2f * dp, tmpRect.top + 2f * dp, tmpRect.right - 2f * dp, tmpRect.centerY(), rr - 2f * dp, rr - 2f * dp, tileShine)
+            tileEdge.color = if (sel) Color.WHITE else Color.argb(70, 255, 255, 255)
+            tileEdge.strokeWidth = if (sel) 2f * dp else 1f * dp
+            c.drawRoundRect(tmpRect, rr, rr, tileEdge)
+            if (pressed == i && !dragging && !sel) c.drawRoundRect(tmpRect, rr, rr, pressPaint)
+            WeaponArt.drawIcon(c, w, cx, cy, if (sel) iconPx * 1.1f else iconPx)
         }
         c.restore()
         // soft edges hint that more weapons are hidden on that side

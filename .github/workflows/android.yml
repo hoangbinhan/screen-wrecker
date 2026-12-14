@@ -43,6 +43,19 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-configuration-cache assembleDebug --stacktrace
 
+      - name: List media in the APK
+        # Spec 005 US1: copyright audit. Prints every file in the APK that is not code, so any
+        # image, sound or font a library brings in shows up in the log.
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "=== APK-AUDIT $apk"
+          unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -v '^$' \
+            | grep -vE '\.(dex|kotlin_builtins|kotlin_module|version|properties|pro|bin)$|^META-INF/' \
+            | grep -vE '^res/[^/]+/[^/]+\.xml$|^resources\.arsc$|^AndroidManifest\.xml$' || true
+          echo "--- media files (png, jpg, webp, gif, ogg, mp3, wav, ttf, otf):"
+          unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -iE '\.(png|jpe?g|webp|gif|ogg|mp3|wav|m4a|ttf|otf)$' || echo "none"
+          echo "=== END-AUDIT"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

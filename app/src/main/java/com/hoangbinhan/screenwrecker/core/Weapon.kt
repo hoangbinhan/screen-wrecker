@@ -31,8 +31,8 @@ enum class WeaponId(
     CHAINSAW(FireMode.CONTINUOUS, 25, true),
     CLAW(FireMode.CONTINUOUS, 20, false),
     FREEZE(FireMode.CONTINUOUS, 30, true),
-    PAINT(FireMode.CONTINUOUS, 45, true),
-    TERMITES(FireMode.TAP, 0, false),
+    PAINT(FireMode.CONTINUOUS, 120, false),
+    TERMITES(FireMode.CONTINUOUS, 70, false),
     WATER_GUN(FireMode.CONTINUOUS, 30, true),
     ;
 
@@ -66,10 +66,13 @@ class FireGate(private val intervalMs: Long) {
 object Limits {
     const val MAX_BOMBS = 5
     const val BOMB_FUSE_MS = 1500L
-    const val MAX_TERMITES = 40
-    const val TERMITES_PER_TAP = 6
+    const val MAX_TERMITES = 120
+    const val TERMITES_PER_TAP = 10
     const val MAX_PARTICLES = 700
     const val MAX_ROCKETS = 6
     const val MAX_METEORS = 4
     const val SHOTGUN_PELLETS = 9
+    const val LIGHTNING_DELAY_MS = 600L
+    const val PAINTBALL_FLIGHT_MS = 150L
+    const val BOMB_DROP_DP = 140f
 }

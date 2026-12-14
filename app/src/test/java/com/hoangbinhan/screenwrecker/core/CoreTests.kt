@@ -80,6 +80,8 @@ class ShapesTest {
 class WeaponTest {
     @Test fun barHasFifteenWeaponsAndDefaultIsHammer() {
         assertEquals(15, WeaponId.entries.size)
+        assertEquals(FireMode.CONTINUOUS, WeaponId.TERMITES.mode)
+        assertTrue(Limits.MAX_TERMITES >= 100)
         assertEquals(FireMode.TAP, WeaponId.ROCKET.mode)
         assertEquals(FireMode.CONTINUOUS, WeaponId.PAINT.mode)
         assertEquals(FireMode.CONTINUOUS, WeaponId.WATER_GUN.mode)
@@ -202,5 +204,47 @@ class SoundSynthTest {
         assertEquals("data", String(bytes, 36, 4, Charsets.US_ASCII))
         // 1.0 → 32767 little-endian
         assertEquals(0xff.toByte(), bytes[46]); assertEquals(0x7f.toByte(), bytes[47])
+    }
+
+    @Test fun droppedBombBouncesLowerEachTimeThenRests() {
+        val dp = 2f
+        val d = com.hoangbinhan.screenwrecker.core.sim.Drop(Limits.BOMB_DROP_DP * dp)
+        val peaks = ArrayList<Float>()
+        var lastImpact = Float.MAX_VALUE
+        var impacts = 0
+        var peak = 0f
+        var rising = false
+        repeat(200) {
+            val imp = com.hoangbinhan.screenwrecker.core.sim.DropPhysics.step(d, 0.008f, dp)
+            if (imp > 0f) {
+                impacts++
+                assertTrue("each landing softer", imp < lastImpact)
+                lastImpact = imp
+                if (rising) peaks += peak
+                peak = 0f
+                rising = true
+            }
+            if (rising) peak = maxOf(peak, d.heightPx)
+            assertTrue(d.heightPx >= 0f)
+        }
+        assertTrue(d.resting)
+        assertEquals(0f, d.heightPx, 0f)
+        assertTrue(impacts in 2..com.hoangbinhan.screenwrecker.core.sim.DropPhysics.MAX_BOUNCES)
+        for (k in 1 until peaks.size) assertTrue(peaks[k] < peaks[k - 1])
+    }
+
+    @Test fun heldToolFlipsOnlyNearEdges() {
+        val hf = com.hoangbinhan.screenwrecker.core.sim.HeldFacing
+        val w = 1080f
+        val reach = 200f
+        // pointing up-left (body right of the finger): crossing the middle does not flip
+        assertEquals(false, hf.update(false, 600f, reach, w, 12f))
+        assertEquals(false, hf.update(false, 860f, reach, w, 12f))
+        // body would touch the right edge: flip
+        assertEquals(true, hf.update(false, 900f, reach, w, 12f))
+        // pointing up-right: dragging back left keeps it until the left edge
+        assertEquals(true, hf.update(true, 400f, reach, w, 12f))
+        assertEquals(true, hf.update(true, 220f, reach, w, 12f))
+        assertEquals(false, hf.update(true, 200f, reach, w, 12f))
     }
 }

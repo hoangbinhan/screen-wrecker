@@ -10,6 +10,7 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import com.hoangbinhan.screenwrecker.core.sim.Drop
 import com.hoangbinhan.screenwrecker.core.sim.PKind
 import com.hoangbinhan.screenwrecker.core.sim.Particle
 import com.hoangbinhan.screenwrecker.core.sim.Termite
@@ -17,8 +18,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Live (animated) things that are not baked: particles, bombs, termites, bolts, glows. */
-class Bomb(val x: Float, val y: Float, var fuseMs: Float, val totalMs: Float) {
+class Bomb(val x: Float, val y: Float, var fuseMs: Float, val totalMs: Float, dropHeightPx: Float = 0f) {
     var nextTickMs = fuseMs
+
+    /** Spec 005: the bomb is dropped and bounces before it rests at (x, y). */
+    val drop = Drop(dropHeightPx).also { if (dropHeightPx <= 0f) it.resting = true }
 }
 
 class LiveBolt(val main: FloatArray, val branches: List<FloatArray>, var lifeMs: Float, val totalMs: Float)
@@ -213,35 +217,69 @@ class EffectsRenderer(private val dp: Float) {
 
     // ---- agents ------------------------------------------------------------------------------
 
+    private val fusePt = FloatArray(2)
+
     fun drawBomb(c: Canvas, b: Bomb, nowMs: Long) {
         val r = 15f * dp
+        val h = b.drop.heightPx
         val urgent = b.fuseMs < 500f
         val pulse = if (urgent) 1f + 0.12f * sin(nowMs / 30f) else 1f
-        // shadow
-        fill.color = Color.argb(70, 0, 0, 0)
-        c.drawOval(b.x - r, b.y + r * 0.7f, b.x + r, b.y + r * 1.2f, fill)
-        // body
-        fill.color = if (urgent && (nowMs / 90) % 2 == 0L) Color.rgb(120, 20, 20) else Color.rgb(30, 30, 36)
-        c.drawCircle(b.x, b.y, r * pulse, fill)
-        fill.color = Color.argb(90, 255, 255, 255)
-        c.drawCircle(b.x - r * 0.38f, b.y - r * 0.38f, r * 0.22f, fill)
-        // cap
-        fill.color = Color.rgb(70, 70, 78)
-        c.drawRect(b.x - r * 0.3f, b.y - r * 1.15f, b.x + r * 0.3f, b.y - r * 0.85f, fill)
-        // fuse burns down
+        // shadow on the glass: smaller and fainter while the bomb is high
+        val lift = (h / (h + 160f * dp)).coerceIn(0f, 1f)
+        val sw = r * (1.05f - 0.45f * lift)
+        fill.color = Color.argb((80 * (1f - 0.6f * lift)).toInt(), 0, 0, 0)
+        c.drawOval(b.x - sw, b.y + r * 0.78f, b.x + sw, b.y + r * 1.18f, fill)
+        // body, squashed for a moment on each landing
+        val sq = b.drop.squash * 0.28f
+        val by = b.y - h
+        val bx = b.x
+        WeaponArt.drawBombBody(c, bx, by, r, (1f + sq) * pulse, (1f - sq) * pulse)
+        if (urgent && (nowMs / 90) % 2 == 0L) {
+            fill.color = Color.argb(110, 230, 30, 20)
+            c.drawCircle(bx, by + r * sq, r * pulse * 0.98f, fill)
+        }
+        // the fuse cord burns down towards the cap
         val frac = (b.fuseMs / b.totalMs).coerceIn(0f, 1f)
-        val sx = b.x
-        val sy = b.y - r * 1.15f
-        val ex = sx + 12f * dp * frac
-        val ey = sy - 14f * dp * frac
-        stroke.color = Color.rgb(200, 176, 138)
+        val rr = r * (1f - sq)
+        stroke.color = Color.rgb(185, 138, 80)
         stroke.alpha = 255
-        stroke.strokeWidth = 2.2f * dp
-        if (frac > 0.02f) c.drawLine(sx, sy, ex, ey, stroke)
+        stroke.strokeWidth = 2.4f * dp
+        var px = 0f
+        var py = 0f
+        val n = 10
+        for (k in 0..n) {
+            WeaponArt.bombFuse(k / n.toFloat() * frac, fusePt)
+            val qx = bx + fusePt[0] * r
+            val qy = by + r * sq + fusePt[1] * rr
+            if (k > 0 && frac > 0.02f) c.drawLine(px, py, qx, qy, stroke)
+            px = qx; py = qy
+        }
         val flicker = 0.75f + 0.25f * sin(nowMs / 23f)
-        sprite(c, ex, ey, 11f * dp * flicker, Color.rgb(255, 200, 80), 1f)
-        sprite(c, ex, ey, 4f * dp, Color.WHITE, 1f)
+        sprite(c, px, py, 11f * dp * flicker, Color.rgb(255, 200, 80), 1f)
+        sprite(c, px, py, 4f * dp, Color.WHITE, 1f)
     }
+
+    /** A paintball in flight (spec 005): a shaded ball of the current colour. */
+    fun drawPaintball(c: Canvas, x: Float, y: Float, radius: Float, color: Int) {
+        fill.color = Color.argb(60, 0, 0, 0)
+        c.drawCircle(x + radius * 0.5f, y + radius * 0.9f, radius, fill)
+        fill.shader = RadialGradient(
+            x - radius * 0.35f, y - radius * 0.35f, radius * 1.4f,
+            intArrayOf(Color.WHITE, color, darker(color)), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP,
+        )
+        c.drawCircle(x, y, radius, fill)
+        fill.shader = null
+    }
+
+    /** Light flickering inside a gathering storm cloud (spec 005). */
+    fun drawCloudFlicker(c: Canvas, x: Float, y: Float, radius: Float, alpha: Float) {
+        if (alpha <= 0f) return
+        sprite(c, x, y, radius, Color.rgb(200, 220, 255), alpha)
+        sprite(c, x, y, radius * 0.4f, Color.WHITE, alpha)
+    }
+
+    private fun darker(color: Int): Int =
+        Color.rgb((Color.red(color) * 0.55f).toInt(), (Color.green(color) * 0.55f).toInt(), (Color.blue(color) * 0.55f).toInt())
 
     fun drawTermite(c: Canvas, t: Termite) {
         val u = dp
@@ -421,18 +459,6 @@ class EffectsRenderer(private val dp: Float) {
     }
 
     /** Paint spray cone from the nozzle to the finger, in the current colour. */
-    fun drawPaintSpray(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int, nowMs: Long) {
-        val w = 1f + 0.15f * sin(nowMs / 29f)
-        stroke.color = color
-        stroke.alpha = 70
-        stroke.strokeWidth = 16f * dp * w
-        c.drawLine(x0, y0, x1, y1, stroke)
-        stroke.alpha = 140
-        stroke.strokeWidth = 6f * dp
-        c.drawLine(x0, y0, x1, y1, stroke)
-        sprite(c, x1, y1, 22f * dp * w, color, 0.45f)
-    }
-
     companion object {
         /** Paint blaster colours: one per press, in turn. */
         val PAINT_COLORS = intArrayOf(

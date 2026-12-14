@@ -25,6 +25,8 @@ import com.hoangbinhan.screenwrecker.core.geometry.Shapes
 import com.hoangbinhan.screenwrecker.core.geometry.chance
 import com.hoangbinhan.screenwrecker.core.geometry.gauss
 import com.hoangbinhan.screenwrecker.core.geometry.range
+import com.hoangbinhan.screenwrecker.core.sim.DropPhysics
+import com.hoangbinhan.screenwrecker.core.sim.HeldFacing
 import com.hoangbinhan.screenwrecker.core.sim.PKind
 import com.hoangbinhan.screenwrecker.core.sim.ParticleSystem
 import com.hoangbinhan.screenwrecker.core.sim.Termite
@@ -79,6 +81,14 @@ class SmashView(
     private val rockets = ArrayList<Flyer>()
     private val meteors = ArrayList<Flyer>()
     private val glows = ArrayList<Glow>()
+    private val paintballs = ArrayList<PaintShot>()
+
+    /** Held tools: false = pointing up-left with the body to the right of the finger (spec 005 US6). */
+    private var faceRight = false
+
+    /** Termites: a held finger keeps hatching more only when the touch started a swarm. */
+    private var hatching = false
+    private var downMs = 0L
 
     /** Paint blaster colour, changes on every press. */
     private var paintIdx = 0
@@ -125,7 +135,8 @@ class SmashView(
         bar.selected = weapon
         insetTop = systemDimen("status_bar_height")
         insetBottom = systemDimen("navigation_bar_height")
-        particles.onShellBounce = { sounds.play(Sfx.SHELL, 0.35f, rng.range(0.9f, 1.15f), minGapMs = 45) }
+        // Spec 005: machine-gun shells fall silently; only the few shotgun shells clink.
+        particles.onShellBounce = { p -> if (p.variant == 1) sounds.play(Sfx.SHELL, 0.35f, rng.range(0.9f, 1.15f), minGapMs = 45) }
         isHapticFeedbackEnabled = false
     }
 
@@ -187,7 +198,7 @@ class SmashView(
             !particles.isEmpty || bombs.isNotEmpty() || termites.isNotEmpty() || bolts.isNotEmpty() ||
             hotLines.isNotEmpty() || shockwaves.isNotEmpty() || flashAlpha > 0f ||
             cleanFadeMs >= 0f || swings.isNotEmpty() || clouds.isNotEmpty() || heldAlpha > 0f || recoilMs > 0f ||
-            rockets.isNotEmpty() || meteors.isNotEmpty() || glows.isNotEmpty()
+            rockets.isNotEmpty() || meteors.isNotEmpty() || glows.isNotEmpty() || paintballs.isNotEmpty()
 
     override fun onDraw(canvas: Canvas) {
         if (hidden) {
@@ -218,10 +229,6 @@ class SmashView(
             val (nx, ny) = nozzle(WeaponId.FREEZE)
             fx.drawFreezeBeam(canvas, nx, ny, fingerX, fingerY, now)
         }
-        if (weapon == WeaponId.PAINT && firing) {
-            val (nx, ny) = nozzle(WeaponId.PAINT)
-            fx.drawPaintSpray(canvas, nx, ny, fingerX, fingerY, EffectsRenderer.PAINT_COLORS[paintIdx], now)
-        }
         if (weapon == WeaponId.LASER && firing) {
             val (nx, ny) = nozzle(WeaponId.LASER)
             fx.drawBeam(canvas, nx, ny, fingerX, fingerY, now)
@@ -232,11 +239,14 @@ class SmashView(
             fx.drawWaterJet(canvas, nx, ny, fingerX, fingerY, now)
         }
         canvas.restore()
-        for (cl in clouds) {
-            val a = if (cl.ageMs < 80f) cl.ageMs / 80f else 1f - ((cl.ageMs - 80f) / (CLOUD_MS - 80f))
-            WeaponArt.drawCloud(canvas, cl.x, cl.y, 150f * dp, a)
-        }
+        for (cl in clouds) drawStorm(canvas, cl)
         drawHeld(canvas)
+        for (pb in paintballs) {
+            val t = (pb.ageMs / PAINTBALL_MS).coerceIn(0f, 1f)
+            val e = 1f - (1f - t) * (1f - t)
+            val arc = sin(t * Math.PI.toFloat()) * 10f * dp
+            fx.drawPaintball(canvas, pb.sx + (pb.tx - pb.sx) * e, pb.sy + (pb.ty - pb.sy) * e - arc, (5.5f + 2.5f * t) * dp, pb.color)
+        }
         for (sw in swings) drawSwing(canvas, sw)
 
         if (flashAlpha > 0f) {
@@ -257,6 +267,8 @@ class SmashView(
         var i = bombs.size - 1
         while (i >= 0) {
             val b = bombs[i]
+            val impact = DropPhysics.step(b.drop, dtMs / 1000f, dp)
+            if (impact > 0f) bombLanded(b, impact)
             b.fuseMs -= dtMs
             if (b.fuseMs <= b.nextTickMs) {
                 sounds.play(Sfx.TICK, 0.5f, 1f + (1f - b.fuseMs / b.totalMs) * 0.4f)
@@ -266,7 +278,7 @@ class SmashView(
                 val r = 15f * dp
                 val frac = (b.fuseMs / b.totalMs).coerceIn(0f, 1f)
                 particles.spawn(
-                    PKind.SPARK, b.x + 12f * dp * frac, b.y - r * 1.15f - 14f * dp * frac,
+                    PKind.SPARK, b.x + 12f * dp * frac, b.y - b.drop.heightPx - r * 1.15f - 14f * dp * frac,
                     rng.gauss() * 60f * dp, -rng.range(40f, 140f) * dp, 0.3f, 1.4f * dp,
                 )
             }
@@ -325,8 +337,20 @@ class SmashView(
         }
         i = clouds.size - 1
         while (i >= 0) {
-            clouds[i].ageMs += dtMs
-            if (clouds[i].ageMs >= CLOUD_MS) clouds.removeAt(i)
+            val cl = clouds[i]
+            cl.ageMs += dtMs
+            if (!cl.struck && cl.ageMs >= Limits.LIGHTNING_DELAY_MS) strike(cl)
+            if (cl.ageMs >= Limits.LIGHTNING_DELAY_MS + CLOUD_AFTER_MS) clouds.removeAt(i)
+            i--
+        }
+        i = paintballs.size - 1
+        while (i >= 0) {
+            val pb = paintballs[i]
+            pb.ageMs += dtMs
+            if (pb.ageMs >= PAINTBALL_MS) {
+                paintballs.removeAt(i)
+                paintSplat(pb.tx, pb.ty, pb.color)
+            }
             i--
         }
         stepFlyers(dtMs)
@@ -339,6 +363,7 @@ class SmashView(
         if (recoilMs > 0f) recoilMs = max(0f, recoilMs - dtMs)
         val holding = fingerDown && owner == Owner.SMASH && weapon in HELD
         if (holding) {
+            updateFacing(weapon, fingerX)
             heldWeapon = weapon
             heldX = fingerX
             heldY = fingerY
@@ -449,6 +474,8 @@ class SmashView(
         val now = SystemClock.uptimeMillis()
         gates[weapon]?.reset()
         lastStreamHitMs = 0L
+        downMs = now
+        if (weapon in HELD) updateFacing(weapon, x)
         when (weapon) {
             WeaponId.HAMMER -> swingHammer(x, y)
             WeaponId.MACHINE_GUN -> holdFire(now)
@@ -466,7 +493,10 @@ class SmashView(
                 startLoop(Sfx.CHAINSAW_LOOP, 0.75f)
                 haptics.pulse(60, 0.6f, force = true)
             }
-            WeaponId.TERMITES -> termitesTap(x, y)
+            WeaponId.TERMITES -> {
+                gates[WeaponId.TERMITES]?.tryFire(now)
+                hatching = termitesTap(x, y)
+            }
             WeaponId.WATER_GUN -> {
                 startLoop(Sfx.WATER_LOOP, 0.7f)
                 holdFire(now)
@@ -486,9 +516,6 @@ class SmashView(
             }
             WeaponId.PAINT -> {
                 paintIdx = (paintIdx + 1) % EffectsRenderer.PAINT_COLORS.size
-                startLoop(Sfx.PAINT_LOOP, 0.55f)
-                sounds.play(Sfx.SPLAT, 0.7f, rng.range(0.9f, 1.1f))
-                damageCanvas?.let { paintBlob(it, x, y, rng.range(16f, 22f) * dp, drips = true) }
                 holdFire(now)
             }
         }
@@ -531,16 +558,6 @@ class SmashView(
                 }
                 killTermitesOnSegment(x0, y0, x1, y1, 22f * dp, burnt = false, frozen = true)
             }
-            WeaponId.PAINT -> {
-                val c = damageCanvas ?: return
-                val d = Geo.dist(x0, y0, x1, y1)
-                val steps = (d / (7f * dp)).toInt()
-                for (k in 1..steps) {
-                    val t = k.toFloat() / steps
-                    paintBlob(c, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, rng.range(8f, 11f) * dp, drips = rng.chance(0.06f))
-                }
-                killTermitesOnSegment(x0, y0, x1, y1, 20f * dp, burnt = false)
-            }
             else -> {}
         }
     }
@@ -567,7 +584,8 @@ class SmashView(
             }
             WeaponId.WATER_GUN -> water(fingerX, fingerY, now)
             WeaponId.FREEZE -> freeze(fingerX, fingerY, now)
-            WeaponId.PAINT -> paintSpray(fingerX, fingerY, now)
+            WeaponId.PAINT -> firePaintball(fingerX, fingerY, now)
+            WeaponId.TERMITES -> if (hatching && now - downMs > HATCH_AFTER_MS) hatchOne(fingerX, fingerY)
             else -> {}
         }
     }
@@ -670,9 +688,32 @@ class SmashView(
             return
         }
         val fuse = Limits.BOMB_FUSE_MS.toFloat()
-        bombs += Bomb(x, y, fuse, fuse)
-        sounds.play(Sfx.TICK, 0.6f)
-        haptics.pulse(15, 0.4f, force = true)
+        // Spec 005: dropped from above, it bounces before it rests at the tap point.
+        bombs += Bomb(x, y, fuse, fuse, dropHeightPx = Limits.BOMB_DROP_DP * dp)
+        sounds.play(Sfx.WHOOSH, 0.25f, 1.3f, minGapMs = 60)
+        haptics.pulse(10, 0.25f, force = true)
+    }
+
+    /** A dropped bomb hits the glass: thud, a puff of dust, and a chip on the first landing. */
+    private fun bombLanded(b: Bomb, impactDp: Float) {
+        val k = (impactDp / 850f).coerceIn(0.15f, 1f)
+        sounds.play(Sfx.THUD, 0.35f + 0.6f * k, rng.range(0.92f, 1.08f))
+        haptics.pulse((15 + 30 * k).toLong(), 0.3f + 0.6f * k, force = true)
+        val r = 15f * dp
+        repeat((3 + 6 * k).toInt()) {
+            val side = if (rng.nextBoolean()) 1f else -1f
+            particles.spawn(
+                PKind.DUST, b.x + side * r * 0.6f, b.y + r * 0.9f,
+                side * rng.range(40f, 140f) * dp * k, -rng.range(10f, 60f) * dp * k, 0.45f, rng.range(4f, 8f) * dp,
+            )
+        }
+        if (b.drop.bounces == 1) {
+            damageCanvas?.let {
+                painter.crack(it, CrackGenerator.generate(b.x, b.y + r * 0.9f, rng.range(22f, 32f) * dp, rng, spokes = 5, withRings = false), 0.7f)
+            }
+            killTermitesNear(b.x, b.y, 20f * dp, burnt = false)
+            hit(b.x, b.y)
+        }
     }
 
     private fun explode(x: Float, y: Float) {
@@ -712,14 +753,25 @@ class SmashView(
         chainBombs(x, y, 130f * dp)
     }
 
+    /** Spec 005: a tap gathers a dark storm cloud; the bolt strikes after [Limits.LIGHTNING_DELAY_MS]. */
     private fun lightning(x: Float, y: Float) {
-        // The bolt drops from a storm cloud near the top of the screen.
         val cx = (x + rng.range(-60f, 60f) * dp).coerceIn(70f * dp, width - 70f * dp)
         val cy = min(insetTop + 54f * dp, y - 40f * dp).coerceAtLeast(20f * dp)
-        clouds += Cloud(cx, cy)
-        if (clouds.size > 4) clouds.removeAt(0)
-        val sx = cx + rng.range(-20f, 20f) * dp
-        val sy = cy + 14f * dp
+        clouds += Cloud(cx, cy, x, y)
+        if (clouds.size > MAX_CLOUDS) {
+            val old = clouds.removeAt(0)
+            if (!old.struck) strike(old)
+        }
+        sounds.play(Sfx.RUMBLE, 0.8f, rng.range(0.9f, 1.1f), minGapMs = 120)
+        haptics.pulse(25, 0.25f, force = true)
+    }
+
+    private fun strike(cl: Cloud) {
+        cl.struck = true
+        val x = cl.tx
+        val y = cl.ty
+        val sx = cl.x + rng.range(-20f, 20f) * dp
+        val sy = cl.y + 14f * dp
         val bolt = LightningGenerator.generate(sx, sy, x, y, rng)
         bolts += LiveBolt(bolt.main, bolt.branches, BOLT_MS, BOLT_MS)
         damageCanvas?.let { c ->
@@ -737,6 +789,29 @@ class SmashView(
         haptics.pulse(140, 1f, force = true)
         killTermitesNear(x, y, 45f * dp, burnt = true)
         hit(x, y)
+    }
+
+    /** The storm cloud grows and darkens while it gathers, flickers inside, then fades after the strike. */
+    private fun drawStorm(c: Canvas, cl: Cloud) {
+        val d = Limits.LIGHTNING_DELAY_MS.toFloat()
+        val t = cl.ageMs
+        val grow = (t / 220f).coerceIn(0f, 1f)
+        val ease = 1f - (1f - grow) * (1f - grow)
+        val alpha = if (t <= d) ease else 1f - ((t - d) / CLOUD_AFTER_MS).coerceIn(0f, 1f)
+        val k = 0.6f + 0.4f * ease
+        c.save()
+        c.scale(k, k, cl.x, cl.y)
+        // a second, darker layer behind makes the cloud look heavier as it gathers
+        WeaponArt.drawCloud(c, cl.x - 30f * dp, cl.y + 6f * dp, 120f * dp, alpha * 0.85f)
+        WeaponArt.drawCloud(c, cl.x, cl.y, 150f * dp, alpha)
+        c.restore()
+        if (!cl.struck && t > 150f) {
+            // flickers of light inside, faster as the strike nears
+            val phase = (t / (90f - 40f * (t / d))).toInt()
+            if ((phase * 7919 + cl.seed) % 3 == 0) {
+                fx.drawCloudFlicker(c, cl.x + ((phase * 37 + cl.seed) % 60 - 30) * dp, cl.y + 4f * dp, 46f * dp, 0.55f)
+            }
+        }
     }
 
     private fun laserSegment(x0: Float, y0: Float, x1: Float, y1: Float) {
@@ -775,25 +850,36 @@ class SmashView(
         streamHit(SystemClock.uptimeMillis(), x1, y1)
     }
 
-    private fun termitesTap(x: Float, y: Float) {
+    /** A tap squashes a termite, or hatches a swarm. Returns true when a swarm was hatched. */
+    private fun termitesTap(x: Float, y: Float): Boolean {
         val idx = TermiteBrain.hitTest(termites, x, y, 22f * dp)
         if (idx >= 0) {
             val t = termites[idx]
             killTermite(idx, burnt = false)
             haptics.pulse(40, 0.9f, force = true)
             hit(t.x, t.y)
-            return
+            return false
         }
         val room = Limits.MAX_TERMITES - termites.size
         if (room <= 0) {
             sounds.play(Sfx.CLICK, 0.4f, 0.7f)
-            return
+            return false
         }
         termites += TermiteBrain.spawnSwarm(x, y, min(room, Limits.TERMITES_PER_TAP), dp, rng)
         damageCanvas?.let { painter.bite(it, Shapes.bite(x, y, 7f * dp, rng)) }
         sounds.play(Sfx.SWARM, 0.8f)
         haptics.pulse(20, 0.4f, force = true)
         hit(x, y)
+        return true
+    }
+
+    /** Spec 005: holding the finger keeps hatching termites where it is, up to the limit. */
+    private fun hatchOne(x: Float, y: Float) {
+        if (termites.size >= Limits.MAX_TERMITES) return
+        termites += TermiteBrain.spawnSwarm(x, y, 1, dp, rng)
+        if (rng.chance(0.3f)) damageCanvas?.let { painter.bite(it, Shapes.bite(x, y, 4f * dp, rng)) }
+        sounds.play(Sfx.CHEW, 0.35f, rng.range(1.1f, 1.4f), minGapMs = 140)
+        haptics.pulse(8, 0.2f)
     }
 
     private fun sparks(x: Float, y: Float, n: Int, speedDp: Float, warm: Boolean) {
@@ -848,7 +934,7 @@ class SmashView(
         postDelayed({
             if (!hidden && isAttachedToWindow) {
                 sounds.play(Sfx.PUMP, 0.6f, rng.range(0.95f, 1.05f))
-                val side = if (x > width * 0.55f) -1f else 1f
+                val side = if (faceRight) -1f else 1f
                 particles.spawn(
                     PKind.SHELL, x + side * 20f * dp, y + 30f * dp,
                     side * rng.range(90f, 200f) * dp, -rng.range(320f, 480f) * dp, 2.6f, rng.range(4.5f, 5.2f) * dp,
@@ -1087,34 +1173,38 @@ class SmashView(
         return out
     }
 
-    /** Paint blaster: blobs of wet paint at the finger, flying droplets from the nozzle. */
-    private fun paintSpray(x: Float, y: Float, now: Long) {
-        damageCanvas?.let {
-            paintBlob(it, x + rng.gauss() * 5f * dp, y + rng.gauss() * 5f * dp, rng.range(9f, 15f) * dp, drips = rng.chance(0.18f))
-        }
+    /** Spec 005: the paint blaster fires paintballs that splat only when they land. */
+    private fun firePaintball(x: Float, y: Float, now: Long) {
         val (nx, ny) = nozzle(WeaponId.PAINT)
+        val tx = x + rng.gauss() * 4f * dp
+        val ty = y + rng.gauss() * 4f * dp
+        paintballs += PaintShot(nx, ny, tx, ty, EffectsRenderer.PAINT_COLORS[paintIdx])
         repeat(3) {
-            val f = rng.range(0f, 0.6f)
-            particles.spawn(
-                PKind.PAINT, nx + (x - nx) * f, ny + (y - ny) * f,
-                (x - nx) * 2.5f + rng.gauss() * 25f * dp, (y - ny) * 2.5f + rng.gauss() * 25f * dp,
-                rng.range(0.15f, 0.28f), rng.range(2f, 3.5f) * dp, variant = paintIdx,
-            )
+            particles.spawn(PKind.DUST, nx, ny, rng.gauss() * 40f * dp, rng.gauss() * 40f * dp, 0.25f, rng.range(3f, 5f) * dp)
         }
-        if (rng.chance(0.4f)) {
-            val a = rng.nextFloat() * Geo.TAU
-            particles.spawn(
-                PKind.PAINT, x, y, cos(a) * 160f * dp, sin(a) * 160f * dp - 80f * dp, 0.4f, rng.range(1.5f, 2.8f) * dp,
-                variant = paintIdx,
-            )
-        }
-        killTermitesNear(x, y, 20f * dp, burnt = false)
-        haptics.pulse(12, 0.15f)
+        recoilMs = RECOIL_MS
+        recoilDp = 4f
+        sounds.play(Sfx.POP, 0.6f, rng.range(0.92f, 1.1f))
+        haptics.pulse(14, 0.3f, force = true)
         streamHit(now, x, y)
     }
 
-    private fun paintBlob(c: Canvas, x: Float, y: Float, r: Float, drips: Boolean) {
-        val base = EffectsRenderer.PAINT_COLORS[paintIdx]
+    private fun paintSplat(x: Float, y: Float, color: Int) {
+        damageCanvas?.let { paintBlob(it, x, y, rng.range(13f, 19f) * dp, drips = rng.chance(0.55f), base = color) }
+        repeat(8) {
+            val a = rng.nextFloat() * Geo.TAU
+            val sp = rng.range(120f, 280f) * dp
+            particles.spawn(
+                PKind.PAINT, x, y, cos(a) * sp, sin(a) * sp - 60f * dp, rng.range(0.25f, 0.45f), rng.range(1.6f, 3f) * dp,
+                variant = EffectsRenderer.PAINT_COLORS.indexOf(color).coerceAtLeast(0),
+            )
+        }
+        sounds.play(Sfx.SPLAT, 0.55f, rng.range(0.9f, 1.15f), minGapMs = 30)
+        haptics.pulse(10, 0.2f)
+        killTermitesNear(x, y, 22f * dp, burnt = false)
+    }
+
+    private fun paintBlob(c: Canvas, x: Float, y: Float, r: Float, drips: Boolean, base: Int = EffectsRenderer.PAINT_COLORS[paintIdx]) {
         val color = Color.argb(238, Color.red(base), Color.green(base), Color.blue(base))
         val outline = Shapes.blob(x, y, r, 14, 0.72f, 1.15f, rng)
         val d = if (!drips) NO_LINES else {
@@ -1137,7 +1227,14 @@ class SmashView(
         var ageMs = 0f
     }
 
-    private class Cloud(val x: Float, val y: Float) {
+    /** A storm cloud gathering over (tx, ty); it strikes once (spec 005). */
+    private class Cloud(val x: Float, val y: Float, val tx: Float, val ty: Float) {
+        var ageMs = 0f
+        var struck = false
+        val seed = (x.toInt() * 31 + y.toInt()) and 0xffff
+    }
+
+    private class PaintShot(val sx: Float, val sy: Float, val tx: Float, val ty: Float, val color: Int) {
         var ageMs = 0f
     }
 
@@ -1146,7 +1243,8 @@ class SmashView(
             val old = swings.removeAt(0)
             if (old.ageMs < SWING_IMPACT_MS) hammer(old.x, old.y)
         }
-        swings += Swing(x, y, flip = x > width * 0.6f)
+        faceRight = HeldFacing.update(faceRight, x, HAMMER_REACH * HAMMER_SCALE * dp, width.toFloat(), EDGE_MARGIN * dp)
+        swings += Swing(x, y, flip = faceRight)
         sounds.play(Sfx.WHOOSH, 0.25f, 1.6f, minGapMs = 60)
     }
 
@@ -1180,8 +1278,21 @@ class SmashView(
         c.restore()
     }
 
-    /** Direction the held tool points, in degrees: up-left, or up-right on the right of the screen. */
-    private fun heldAngle(x: Float): Float = if (x > width * 0.55f) -60f else -120f
+    /** Direction the held tool points, in degrees: up-left, or up-right once it was flipped. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun heldAngle(x: Float): Float = if (faceRight) -60f else -120f
+
+    /** How far a held tool's picture reaches sideways from the finger, in px. */
+    private fun reach(w: WeaponId): Float {
+        val len = standoff(w) * dp + WeaponArt.designLength(w) * HELD_SCALE * dp
+        val half = WeaponArt.designHeight(w) * 0.5f * HELD_SCALE * dp
+        return len * 0.5f + half * 0.87f + 12f * dp * 0.6f
+    }
+
+    /** Spec 005 US6: flip only when the tool's body would reach a side edge. */
+    private fun updateFacing(w: WeaponId, x: Float) {
+        faceRight = HeldFacing.update(faceRight, x, reach(w), width.toFloat(), EDGE_MARGIN * dp)
+    }
 
     /** Where the tool's tip (muzzle, nozzle, blade end) sits for a finger at (x, y). */
     private fun tipFor(w: WeaponId, x: Float, y: Float): Pair<Float, Float> {
@@ -1342,6 +1453,7 @@ class SmashView(
         rockets.clear()
         meteors.clear()
         glows.clear()
+        paintballs.clear()
         cleanFadeMs = CLEAN_MS
         sounds.play(Sfx.WHOOSH, 0.8f)
         haptics.pulse(25, 0.4f, force = true)
@@ -1370,7 +1482,12 @@ class SmashView(
         const val LASER_COOL_MS = 1300f
         const val SHOCK_MS = 450f
         const val BOLT_MS = 280f
-        const val CLOUD_MS = 650f
+        const val CLOUD_AFTER_MS = 450f
+        const val MAX_CLOUDS = 6
+        val PAINTBALL_MS = Limits.PAINTBALL_FLIGHT_MS.toFloat()
+        const val HATCH_AFTER_MS = 250L
+        const val EDGE_MARGIN = 6f
+        const val HAMMER_REACH = 214f
         const val SWING_IMPACT_MS = 70f
         const val SWING_MS = 300f
         const val MAX_SWINGS = 4

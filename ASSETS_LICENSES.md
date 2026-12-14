@@ -6,13 +6,34 @@ nothing to attribute, and no file in this repository was copied from another gam
 
 | Asset | Where it comes from | License |
 | --- | --- | --- |
-| All sound effects: sledgehammer hit, gunshot, shell clink, flame loop, bomb tick, explosion, thunder, laser hum, chainsaw loop, termite chew, squish, swarm, water spray loop, bomb fizz, clean whoosh, button click, shotgun blast, pump, rocket launch, falling meteor, paint spray loop, paint splat, freeze ray loop, ice shatter, claw scratch, monster growl | Synthesized from noise, sine and saw waves in `app/src/main/java/com/hoangbinhan/screenwrecker/core/audio/SoundSynth.kt`, written to the app's cache as WAV on first run | Same as this repository's code (written for this project) |
+| All sound effects: sledgehammer hit, gunshot, shell clink, flame loop, bomb tick, explosion, thunder, laser hum, chainsaw loop, termite chew, squish, swarm, water spray loop, bomb fizz, clean whoosh, button click, shotgun blast, pump, rocket launch, falling meteor, paint spray loop, paint splat, freeze ray loop, ice shatter, claw scratch, monster growl, storm rumble, bomb landing thud, paintball pop | Synthesized from noise, sine and saw waves in `app/src/main/java/com/hoangbinhan/screenwrecker/core/audio/SoundSynth.kt`, written to the app's cache as WAV on first run | Same as this repository's code (written for this project) |
 | Colour weapon pictures (sledgehammer, machine gun, shotgun, flamethrower, bomb, rocket launcher and flying rocket, storm cloud with bolt, meteor rock, laser, chainsaw, monster claw, freeze ray, paint blaster, termite, water gun) and their soft shadows, used on the bar, in the hand and on the main screen | Vector paths and gradients written by hand in `overlay/WeaponArt.kt`, drawn at run time | Same as this repository's code |
 | Utility icons (hide, clean sparkle, move, exit) and the restore bubble | Vector paths written by hand in `overlay/WeaponIcons.kt` and `overlay/RestoreBubble.kt` | Same as this repository's code |
 | Damage marks: cracks, dents, bullet holes, scorch, laser slag, saw cuts, termite bites, splats, lightning streaks, wet paint with drips, frost with ice crystals, claw gouges, craters | Generated procedurally (`core/geometry/*`) and painted with `overlay/MarkPainter.kt` | Same as this repository's code |
 | Live effects: flames, smoke, sparks, dust, glass shards, debris, shells, bombs, termites, bolts, shockwaves, laser beam, water jet and droplets, rockets, meteors, crater glow, freeze beam, ice chips, paint spray and droplets, star-shaped muzzle flashes, impact rings | Drawn in code in `overlay/EffectsRenderer.kt` and simulated in `core/sim/*` | Same as this repository's code |
-| Launcher icon (phone with a cracked screen) and notification icons | Hand-written vector XML in `app/src/main/res/drawable/` | Same as this repository's code |
+| Launcher icon (a sledgehammer smashing a phone screen into cracks and sparks, on a hot burst background), its themed monochrome version, and the notification icons | Hand-written vector XML in `app/src/main/res/drawable/` (paths written for this project in spec 005) | Same as this repository's code |
+| Coloured weapon tiles on the bar, dropped bomb, paintballs, gathering storm cloud | Drawn in code in `overlay/WeaponBar.kt`, `overlay/EffectsRenderer.kt` and `overlay/WeaponArt.kt` | Same as this repository's code |
 | Fonts | Android system font only | Part of Android |
+
+## Copyright check (spec 005, 14 Dec 2026)
+
+What was checked, and what was found:
+
+- **Repository files**: every tracked file was checked for its type. The only binary file is
+  `gradle/wrapper/gradle-wrapper.jar` (Gradle build tool, Apache License 2.0, not shipped in the app).
+  There is no PNG, JPG, WebP, GIF, SVG, sound, video or font file.
+- **Git history**: every file that was ever committed was listed; none was an image, sound, video or
+  font file.
+- **Pictures**: all weapon pictures, effects and marks are drawn by the app's own Kotlin code; the
+  launcher and notification icons are vector XML written for this project. None was traced or
+  copied from another game, icon pack or stock site.
+- **Sounds**: all sounds are synthesized at run time from noise and simple waves
+  (`core/audio/SoundSynth.kt`). No recording or sample is used.
+- **Fonts**: none bundled; the app uses the phone's system font.
+- **The built APK**: the CI step "List media in the APK" prints every file in the APK that is not
+  code, and lists any image, sound or font file. Libraries below ship code only.
+- **Name**: "Screen Wrecker" is the app's own name; nothing from "Desktop Destroyer" or any other
+  game is used (name, art, sounds, levels or look).
 
 ## Libraries (code, not assets)
 

@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
@@ -44,6 +45,11 @@ object SoundSynth {
         ICE(false),
         CLAW(false),
         GROWL(false),
+
+        // spec 005 (added at the end so the sounds above keep their random seeds)
+        RUMBLE(false),
+        THUD(false),
+        POP(false),
     }
 
     fun render(sfx: Sfx): FloatArray {
@@ -75,6 +81,9 @@ object SoundSynth {
             Sfx.ICE -> ice(rng)
             Sfx.CLAW -> claw(rng)
             Sfx.GROWL -> growl(rng)
+            Sfx.RUMBLE -> rumble(rng)
+            Sfx.THUD -> thud(rng)
+            Sfx.POP -> pop(rng)
         }
         return normalize(raw, 0.89f)
     }
@@ -533,6 +542,50 @@ object SoundSynth {
             val trem = 0.6f + 0.4f * sin(tau * 28f * tt)
             val env = attack(tt, 60f) * decay(tt, 0.35f)
             x[i] = (lp * 1.5f + noise(rng) * 0.1f) * trem * env
+        }
+        return x
+    }
+
+    /** Storm gathering (spec 005): a slow swelling low rumble of filtered noise. */
+    private fun rumble(rng: Random): FloatArray {
+        val x = buf(0.9f)
+        var lp = 0f
+        var lp2 = 0f
+        val a = lpCoef(160f)
+        for (i in x.indices) {
+            val tt = t(i)
+            lp += a * (noise(rng) - lp)
+            lp2 += a * (lp - lp2)
+            val swell = attack(tt, 380f) * decay(max(0f, tt - 0.45f), 0.18f)
+            val wobble = 0.75f + 0.25f * sin(tau * 7f * tt)
+            x[i] = (lp2 * 6f + sin(tau * 42f * tt) * 0.15f) * swell * wobble
+        }
+        return x
+    }
+
+    /** Bomb landing (spec 005): a dull iron thud with a short knock. */
+    private fun thud(rng: Random): FloatArray {
+        val x = buf(0.22f)
+        var lp = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            lp += lpCoef(900f) * (noise(rng) - lp)
+            val body = sin(tau * (70f + 60f * decay(tt, 0.015f)) * tt) * decay(tt, 0.06f)
+            val knock = sin(tau * 480f * tt) * decay(tt, 0.012f) * 0.35f
+            x[i] = body + knock + lp * decay(tt, 0.01f) * 1.2f
+        }
+        return x
+    }
+
+    /** Paintball marker (spec 005): a soft compressed-air pop. */
+    private fun pop(rng: Random): FloatArray {
+        val x = buf(0.12f)
+        var lp = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            lp += lpCoef(2600f) * (noise(rng) - lp)
+            val thump = sin(tau * (260f - 140f * (1f - decay(tt, 0.02f))) * tt) * decay(tt, 0.025f)
+            x[i] = (lp * 1.6f * decay(tt, 0.018f) + thump * 0.8f) * attack(tt, 0.6f)
         }
         return x
     }
