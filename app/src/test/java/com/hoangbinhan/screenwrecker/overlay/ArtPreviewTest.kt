@@ -196,7 +196,7 @@ class ArtPreviewTest {
         val meteor = Flyer(900f, -200f, 600f, 300f, 600f, 200f).apply { ageMs = 400f }
         fx.drawMeteor(c, meteor, 0L)
         fx.drawFreezeBeam(c, 640f, 540f, 560f, 420f, 0L)
-        fx.drawPaintSpray(c, 300f, 560f, 230f, 440f, cols[0], 0L)
+        fx.drawPaintball(c, 265f, 500f, 7f * dp, cols[0])
         val ps = ParticleSystem(dp, 500)
         for (k in 0 until 8) ps.spawn(PKind.ICE, 520f + k * 10f, 470f, 0f, 0f, 0.8f, 3f * dp, rot = k * 50f, variant = k % 2)
         for (k in 0 until 8) ps.spawn(PKind.PAINT, 240f + k * 12f, 480f, 0f, 0f, 0.6f, 3f * dp, variant = k)
