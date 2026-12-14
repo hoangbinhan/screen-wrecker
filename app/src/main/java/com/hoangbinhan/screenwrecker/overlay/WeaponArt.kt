@@ -105,7 +105,7 @@ object WeaponArt {
         WeaponId.SHOTGUN -> RectF(-222f, -24f, 4f, 46f)
         WeaponId.ROCKET -> RectF(-226f, -34f, 10f, 56f)
         WeaponId.METEOR -> RectF(-46f, -64f, 66f, 46f)
-        WeaponId.CLAW -> RectF(-156f, -48f, 6f, 48f)
+        WeaponId.CLAW -> RectF(-172f, -48f, 6f, 48f)
         WeaponId.FREEZE -> RectF(-182f, -50f, 8f, 54f)
         WeaponId.PAINT -> RectF(-180f, -60f, 8f, 54f)
     }
@@ -499,25 +499,28 @@ object WeaponArt {
 
     private fun claw(c: Canvas) {
         val furDark = 0xFF3B1F86.toInt()
+        c.save()
+        c.translate(-16f, 0f)
         // shaggy forearm
         val arm = Path().apply {
             moveTo(-150f, -20f)
             var x = -150f
             while (x < -78f) {
-                lineTo(x + 7f, -30f); lineTo(x + 14f, -21f); x += 14f
+                lineTo(x + 7f, -26f); lineTo(x + 14f, -21f); x += 14f
             }
             lineTo(-70f, 22f)
             x = -78f
             while (x > -150f) {
-                lineTo(x - 7f, 31f); lineTo(x - 14f, 22f); x -= 14f
+                lineTo(x - 7f, 27f); lineTo(x - 14f, 22f); x -= 14f
             }
             close()
         }
         part(c, arm, 0xFF7446D8.toInt(), furDark)
+        c.restore()
         // talons first so the toes overlap their roots
         for (k in -1..1) {
             val dy = k * 25f
-            val baseX = -32f + kotlin.math.abs(k) * 6f
+            val baseX = -44f + kotlin.math.abs(k) * 6f
             val tipX = if (k == 0) 2f else -6f
             val tipY = dy * 1.3f
             val tal = Path().apply {
@@ -530,6 +533,8 @@ object WeaponArt {
             shine(c, baseX + 4f, dy - 4f, tipX - 10f, tipY - 3f * (1 - kotlin.math.abs(k)), 1.6f, 170)
         }
         // big paw and three knuckles
+        c.save()
+        c.translate(-16f, 0f)
         val paw = Path().apply {
             addOval(-88f, -38f, -22f, 38f, Path.Direction.CW)
             addCircle(-34f, -25f, 14f, Path.Direction.CW)
@@ -548,6 +553,7 @@ object WeaponArt {
         line.strokeWidth = oldW
         fill.color = Color.argb(90, 255, 255, 255)
         c.drawOval(-74f, -30f, -50f, -16f, fill)
+        c.restore()
     }
 
     private fun freezeRay(c: Canvas) {
