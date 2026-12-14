@@ -11,16 +11,24 @@ notification) and everything disappears. Your real screen is never touched.
 | --- | --- | --- |
 | Sledgehammer | tap | Spider-web crack, dent, flying glass |
 | Machine gun | hold and drag | Bullet holes at about 12 per second, muzzle flash, bouncing shells |
+| Shotgun | tap | Nine pellet holes in a spread, a big muzzle blast, then a pump and a red shell |
 | Flamethrower | hold and drag | Flames and smoke, scorch trail |
 | Bomb | tap (up to 5) | Ticking fuse, then a big blast that sets off nearby bombs |
+| Rocket launcher | tap (up to 6 in the air) | A rocket with a smoke trail flies in from a bottom corner and blows a crater where you tapped |
 | Lightning | tap | A storm cloud appears and drops a bolt, white flash, burn mark |
+| Meteor | tap (up to 4 falling) | A flaming rock falls from the sky and leaves a big glowing crater |
 | Laser | hold and drag | A glowing melt line that cools down to a dark groove |
 | Chainsaw | hold and drag | Ragged cut with sparks; the motor revs while you move |
+| Monster claw | hold and drag | Three deep scratches follow your finger, with a growl |
+| Freeze ray | hold and drag | Frost and ice crystals spread over the glass; freezes bombs, cools laser lines, shatters termites |
+| Paint blaster | hold and drag | Wet paint with drips; the colour changes on every press |
 | Termites | tap | A swarm that keeps chewing holes until you kill it: tap a termite, or hit it with any weapon |
-| Water gun | hold and drag | Washes the damage away where you spray, cools laser lines, defuses bombs, drowns termites |
+| Water gun | hold and drag | Washes any damage away where you spray (paint and frost too), cools laser lines, defuses bombs, drowns termites |
 
 Every weapon is drawn in colour on the bar and in your hand: the hammer swings down, the guns and
-tools point at your finger while you hold.
+tools point at your finger while you hold. Swipe the weapon row sideways to see all 15. Every
+weapon kills termites. Nothing shakes the layer: big hits use flashes, shockwave rings and
+vibration instead, so the effects stay on the glass.
 
 The bar also has **Hide** (eye: hide the layer so you can use the phone and open another screen; a
 round bubble brings it back with the damage still there), **Clean** (sparkle: wipe everything),
@@ -62,5 +70,7 @@ Open the project, plug in a phone with USB debugging on, and press **Run**.
   synthesis) and is covered by JUnit tests in `app/src/test/`.
 - `overlay/` draws everything; `service/WreckService.kt` owns the overlay window.
 - All art and sound is generated in code. See `ASSETS_LICENSES.md`.
+- `ArtPreviewTest` renders the pictures to PNG in CI (printed in the build log) so the art can be
+  checked without a phone.
 
 Screen Wrecker is an original app and is not affiliated with any other game.

@@ -92,7 +92,11 @@ class WreckService : Service() {
     }
 
     private fun showOverlay() {
-        if (view != null) return
+        if (view != null) {
+            // Start pressed again while the layer is hidden: bring it back instead of doing nothing.
+            if (bubble != null) showOverlayAgain()
+            return
+        }
         val wm = windowManager ?: return
         val sb = SoundBank(this, prefs.soundOn).also { sounds = it }
         val hp = Haptics(this, prefs.vibrationOn).also { haptics = it }

@@ -105,7 +105,7 @@ object WeaponArt {
         WeaponId.SHOTGUN -> RectF(-222f, -24f, 4f, 46f)
         WeaponId.ROCKET -> RectF(-226f, -34f, 10f, 56f)
         WeaponId.METEOR -> RectF(-46f, -64f, 66f, 46f)
-        WeaponId.CLAW -> RectF(-178f, -46f, 6f, 46f)
+        WeaponId.CLAW -> RectF(-156f, -48f, 6f, 48f)
         WeaponId.FREEZE -> RectF(-182f, -50f, 8f, 54f)
         WeaponId.PAINT -> RectF(-180f, -60f, 8f, 54f)
     }
@@ -498,39 +498,56 @@ object WeaponArt {
     }
 
     private fun claw(c: Canvas) {
-        // furry forearm
-        val fur = 0xFF7B4FD6.toInt()
-        val furDark = 0xFF3F2380.toInt()
-        part(c, rr(-176f, -24f, -86f, 24f, 18f), fur, furDark)
-        fill.color = Color.argb(70, 255, 255, 255)
-        for (k in 0..4) c.drawPath(poly(-160f + k * 16f, -24f, -154f + k * 16f, -32f, -148f + k * 16f, -24f), fill)
-        // paw
-        val paw = Path().apply {
-            addCircle(-70f, 0f, 34f, Path.Direction.CW)
-            addCircle(-40f, -24f, 13f, Path.Direction.CW)
-            addCircle(-34f, 0f, 13f, Path.Direction.CW)
-            addCircle(-40f, 24f, 13f, Path.Direction.CW)
+        val furDark = 0xFF3B1F86.toInt()
+        // shaggy forearm
+        val arm = Path().apply {
+            moveTo(-150f, -20f)
+            var x = -150f
+            while (x < -78f) {
+                lineTo(x + 7f, -30f); lineTo(x + 14f, -21f); x += 14f
+            }
+            lineTo(-70f, 22f)
+            x = -78f
+            while (x > -150f) {
+                lineTo(x - 7f, 31f); lineTo(x - 14f, 22f); x -= 14f
+            }
+            close()
         }
-        part(c, paw, 0xFF9A72EE.toInt(), furDark)
-        // pink pads
-        fill.color = 0xFFFF8FB8.toInt()
-        c.drawOval(-86f, -14f, -58f, 14f, fill)
-        c.drawCircle(-42f, -24f, 6f, fill)
-        c.drawCircle(-36f, 0f, 6f, fill)
-        c.drawCircle(-42f, 24f, 6f, fill)
-        // ivory claws, middle tip at the origin
-        for ((dy, len) in listOf(-24f to 32f, 0f to 34f, 24f to 32f)) {
-            val tipX = -6f + (if (dy == 0f) 6f else 0f)
-            val tipY = dy * 1.25f
-            val bx = tipX - len
-            val cl = Path().apply {
-                moveTo(bx, dy - 7f)
-                quadTo(tipX - 6f, dy - 6f, tipX, tipY)
-                quadTo(tipX - 10f, dy + 3f, bx, dy + 7f)
+        part(c, arm, 0xFF7446D8.toInt(), furDark)
+        // talons first so the toes overlap their roots
+        for (k in -1..1) {
+            val dy = k * 25f
+            val baseX = -32f + kotlin.math.abs(k) * 6f
+            val tipX = if (k == 0) 2f else -6f
+            val tipY = dy * 1.3f
+            val tal = Path().apply {
+                moveTo(baseX, dy - 9f)
+                quadTo(tipX - 8f, dy - 10f + k * 2f, tipX, tipY)
+                quadTo(tipX - 14f, dy + 2f + k * 2f, baseX, dy + 9f)
                 close()
             }
-            part(c, cl, 0xFFFFFBEA.toInt(), 0xFFCDBF96.toInt())
+            part(c, tal, 0xFFFFFAE6.toInt(), 0xFFC9B486.toInt())
+            shine(c, baseX + 4f, dy - 4f, tipX - 10f, tipY - 3f * (1 - kotlin.math.abs(k)), 1.6f, 170)
         }
+        // big paw and three knuckles
+        val paw = Path().apply {
+            addOval(-88f, -38f, -22f, 38f, Path.Direction.CW)
+            addCircle(-34f, -25f, 14f, Path.Direction.CW)
+            addCircle(-28f, 0f, 14f, Path.Direction.CW)
+            addCircle(-34f, 25f, 14f, Path.Direction.CW)
+        }
+        part(c, paw, 0xFFA27CF7.toInt(), furDark)
+        // knuckle creases and a shine
+        val oldW = line.strokeWidth
+        line.color = Color.argb(120, 40, 16, 90)
+        line.strokeWidth = 2.5f
+        c.drawLine(-48f, -18f, -44f, -10f, line)
+        c.drawLine(-46f, 6f, -44f, -4f, line)
+        c.drawLine(-48f, 18f, -44f, 12f, line)
+        line.color = OUTLINE
+        line.strokeWidth = oldW
+        fill.color = Color.argb(90, 255, 255, 255)
+        c.drawOval(-74f, -30f, -50f, -16f, fill)
     }
 
     private fun freezeRay(c: Canvas) {

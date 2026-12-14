@@ -401,7 +401,7 @@ class EffectsRenderer(private val dp: Float) {
 
     fun drawGlow(c: Canvas, g: Glow) {
         val f = (g.ageMs / g.lifeMs).coerceIn(0f, 1f)
-        sprite(c, g.x, g.y, g.r * (1f + f * 0.2f), g.color, (1f - f) * 0.85f)
+        sprite(c, g.x, g.y, g.r * (1f + f * 0.2f), g.color, (1f - f) * (1f - f) * 0.75f)
     }
 
     /** Freeze ray: a pale blue beam with a frosty halo at the end. */

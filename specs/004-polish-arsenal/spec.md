@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: In progress
+**Status**: Implemented
 
 **Input**: The owner tested v2 and is happy with it (Vietnamese, translated): "Very good, it's
 pretty much OK now. Review it once more, make the assets a bit nicer, and add many more weapons."
@@ -20,7 +20,7 @@ Six new weapons join the nine from v2, each with its own picture, sound, damage 
 | Weapon | Use | What happens |
 | --- | --- | --- |
 | Shotgun | tap | A spread of 9 pellet holes around the tap, big muzzle blast, pump sound, two red shells fly out |
-| Rocket launcher | tap | A rocket with a smoke trail flies in from the nearest bottom corner and explodes at the tap point (smaller than a bomb, no fuse) |
+| Rocket launcher | tap | A rocket with a smoke trail flies in from the bottom corner on the far side (so the flight is long enough to see) and explodes at the tap point (smaller than a bomb, no fuse) |
 | Meteor | tap | A burning rock falls in from the top at an angle and leaves a crater with a glowing molten rim, rocks and smoke |
 | Paint blaster | hold and drag | Bright paint splats with drips that run down the screen; the colour changes every time you start spraying |
 | Freeze ray | hold and drag | Frost spreads where you aim, with ice crystals; termites freeze into ice cubes and shatter |
