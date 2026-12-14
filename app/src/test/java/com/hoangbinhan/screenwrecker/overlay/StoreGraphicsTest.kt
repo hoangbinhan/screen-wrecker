@@ -422,11 +422,11 @@ class StoreGraphicsTest {
         val d = s.d
         val rng = Random(5)
         // a sweep of gatling bullet holes
-        for (k in 0 until 26) {
-            val t = k / 25f
+        for (k in 0 until 18) {
+            val t = k / 17f
             val x = s.w * (0.16f + 0.62f * t) + rng.nextFloat() * 18f * d
             val y = s.h * (0.40f + 0.16f * sin(t * 3.4f)) + rng.nextFloat() * 22f * d
-            s.painter.bulletHole(s.dc, x, y, rng.nextFloat() * 1.2f * d + 4f * d, CrackGenerator.generate(x, y, (14f + rng.nextFloat() * 14f) * d, rng, spokes = 4 + rng.nextInt(3), withRings = false))
+            s.painter.bulletHole(s.dc, x, y, rng.nextFloat() * 1.2f * d + 5.2f * d, CrackGenerator.generate(x, y, (8f + rng.nextFloat() * 6f) * d, rng, spokes = 3 + rng.nextInt(2), withRings = false))
         }
         // flamethrower burn, laser slag, a rocket crater
         s.painter.scorch(s.dc, s.w * 0.24f, s.h * 0.76f, 80f * d, 1f)
@@ -437,25 +437,21 @@ class StoreGraphicsTest {
         s.c.drawBitmap(s.dmg, 0f, 0f, null)
         s.fx.drawGlow(s.c, Glow(s.w * 0.72f, s.h * 0.8f, 64f * d, Color.rgb(255, 120, 30), 1500f).apply { ageMs = 120f })
         s.fx.drawBeam(s.c, s.w * 0.02f, s.h * 0.64f, s.w * 0.4f, s.h * 0.57f, 0L)
-        for (k in 0 until 18) {
-            val a = k / 18f * 6.28f
-            s.ps.spawn(PKind.FLAME, s.w * 0.24f + cos(a) * 30f * d, s.h * 0.75f + sin(a) * 22f * d, 0f, 0f, 0.6f, 24f * d)
-        }
         for (k in 0 until 10) s.ps.spawn(PKind.SPARK, s.w * 0.4f, s.h * 0.57f, (k - 5) * 60f * d, -200f * d, 0.4f, 2.2f * d)
         // the gatling firing at the end of the sweep
-        val fxp = s.w * 0.7f
-        val fyp = s.h * 0.42f
+        val fxp = s.w * 0.46f
+        val fyp = s.h * 0.44f
         for (k in 0 until 6) {
-            s.ps.spawn(PKind.SHELL, fxp - (30f + k * 16f) * d, fyp + (120f + k * 24f) * d, 0f, 0f, 2f, 3.6f * d, rot = k * 55f)
+            s.ps.spawn(PKind.SHELL, fxp + (60f + k * 14f) * d, fyp + (110f + k * 22f) * d, 0f, 0f, 2f, 3.6f * d, rot = k * 55f)
         }
         s.ps.spawn(PKind.FLASH, fxp, fyp, 0f, 0f, 0.3f, 32f * d, rot = 30f)
         s.ps.update(0.016f)
         s.fx.drawParticles(s.c, s.ps.items)
-        val t = tip(fxp, fyp, -60f, SmashView.standoff(WeaponId.MACHINE_GUN) * 1.5f, d)
+        val t = tip(fxp, fyp, -145f, SmashView.standoff(WeaponId.MACHINE_GUN) * 1.5f, d)
         s.ps.items.clear()
         s.ps.spawn(PKind.FLASH, t[0], t[1], 0f, 0f, 0.3f, 26f * d, rot = 10f)
         s.ps.update(0.001f)
-        held(s, WeaponId.MACHINE_GUN, fxp, fyp, -60f)
+        held(s, WeaponId.MACHINE_GUN, fxp, fyp, -145f)
         s.fx.drawParticles(s.c, s.ps.items)
         bar(s, lang, WeaponId.MACHINE_GUN)
     }
@@ -532,7 +528,7 @@ class StoreGraphicsTest {
         for (k in 0 until 10) {
             val x = s.w * (0.1f + rng.nextFloat() * 0.8f)
             val y = s.h * (0.36f + rng.nextFloat() * 0.5f)
-            s.painter.bulletHole(s.dc, x, y, 4.4f * d, CrackGenerator.generate(x, y, 20f * d, rng, spokes = 5, withRings = false))
+            s.painter.bulletHole(s.dc, x, y, 5.2f * d, CrackGenerator.generate(x, y, 11f * d, rng, spokes = 4, withRings = false))
         }
         val cols = EffectsRenderer.PAINT_COLORS
         for (k in 0 until 4) {
@@ -621,7 +617,7 @@ class StoreGraphicsTest {
                     0 -> listOf(WeaponId.BOMB to floatArrayOf(975f, 1560f, 250f))
                     1 -> listOf(WeaponId.FLAMETHROWER to floatArrayOf(115f, 1000f, 260f), WeaponId.CHAINSAW to floatArrayOf(975f, 1620f, 270f))
                     2 -> listOf(WeaponId.TERMITES to floatArrayOf(110f, 980f, 220f), WeaponId.TERMITES to floatArrayOf(985f, 1580f, 190f))
-                    3 -> listOf(WeaponId.METEOR to floatArrayOf(960f, 520f, 250f), WeaponId.BOMB to floatArrayOf(110f, 1600f, 230f))
+                    3 -> listOf(WeaponId.METEOR to floatArrayOf(985f, 395f, 230f), WeaponId.BOMB to floatArrayOf(110f, 1600f, 230f))
                     else -> emptyList()
                 }
                 for ((w, v) in pops) WeaponArt.drawIcon(c, w, v[0], v[1], v[2])
