@@ -76,6 +76,16 @@ class SmashView(
     private val shockwaves = ArrayList<Shockwave>()
     private val swings = ArrayList<Swing>()
     private val clouds = ArrayList<Cloud>()
+    private val rockets = ArrayList<Flyer>()
+    private val meteors = ArrayList<Flyer>()
+    private val glows = ArrayList<Glow>()
+
+    /** Paint blaster colour, changes on every press. */
+    private var paintIdx = 0
+
+    /** Claw: last point a scratch was cut to, so gouges are drawn in even steps. */
+    private var clawX = 0f
+    private var clawY = 0f
 
     /** Held-tool state: fades out after the finger lifts, recoils on each shot. */
     private var heldAlpha = 0f
@@ -83,12 +93,11 @@ class SmashView(
     private var heldX = 0f
     private var heldY = 0f
     private var recoilMs = 0f
+    private var recoilDp = 6f
     private var hidden = false
 
     private var flashAlpha = 0f
     private val flashPaint = Paint().apply { color = Color.WHITE }
-    private var shakeMs = 0f
-    private var shakeAmp = 0f
     private var cleanFadeMs = -1f
 
     private var weapon: WeaponId = prefs.selectedWeapon
@@ -176,8 +185,9 @@ class SmashView(
     private fun needsFrame(): Boolean =
         (fingerDown && owner == Owner.SMASH && weapon.mode == FireMode.CONTINUOUS) ||
             !particles.isEmpty || bombs.isNotEmpty() || termites.isNotEmpty() || bolts.isNotEmpty() ||
-            hotLines.isNotEmpty() || shockwaves.isNotEmpty() || flashAlpha > 0f || shakeMs > 0f ||
-            cleanFadeMs >= 0f || swings.isNotEmpty() || clouds.isNotEmpty() || heldAlpha > 0f || recoilMs > 0f
+            hotLines.isNotEmpty() || shockwaves.isNotEmpty() || flashAlpha > 0f ||
+            cleanFadeMs >= 0f || swings.isNotEmpty() || clouds.isNotEmpty() || heldAlpha > 0f || recoilMs > 0f ||
+            rockets.isNotEmpty() || meteors.isNotEmpty() || glows.isNotEmpty()
 
     override fun onDraw(canvas: Canvas) {
         if (hidden) {
@@ -190,21 +200,28 @@ class SmashView(
         step(now, dtMs)
 
         canvas.save()
-        if (shakeMs > 0f) {
-            val k = min(1f, shakeMs / 120f)
-            canvas.translate(rng.range(-1f, 1f) * shakeAmp * k, rng.range(-1f, 1f) * shakeAmp * k)
-        }
         damage?.let { bmp ->
             damagePaint.alpha = if (cleanFadeMs >= 0f) (cleanFadeMs / CLEAN_MS * 255).toInt().coerceIn(0, 255) else 255
             canvas.drawBitmap(bmp, 0f, 0f, damagePaint)
         }
         for (h in hotLines) fx.drawHotLine(canvas, h, LASER_COOL_MS)
+        for (g in glows) fx.drawGlow(canvas, g)
         for (t in termites) fx.drawTermite(canvas, t)
         for (b in bombs) fx.drawBomb(canvas, b, now)
         fx.drawParticles(canvas, particles.items)
         for (s in shockwaves) fx.drawShockwave(canvas, s, SHOCK_MS)
         for (b in bolts) fx.drawBolt(canvas, b)
+        for (r in rockets) fx.drawRocket(canvas, r, now)
+        for (m in meteors) fx.drawMeteor(canvas, m, now)
         val firing = fingerDown && owner == Owner.SMASH
+        if (weapon == WeaponId.FREEZE && firing) {
+            val (nx, ny) = nozzle(WeaponId.FREEZE)
+            fx.drawFreezeBeam(canvas, nx, ny, fingerX, fingerY, now)
+        }
+        if (weapon == WeaponId.PAINT && firing) {
+            val (nx, ny) = nozzle(WeaponId.PAINT)
+            fx.drawPaintSpray(canvas, nx, ny, fingerX, fingerY, EffectsRenderer.PAINT_COLORS[paintIdx], now)
+        }
         if (weapon == WeaponId.LASER && firing) {
             val (nx, ny) = nozzle(WeaponId.LASER)
             fx.drawBeam(canvas, nx, ny, fingerX, fingerY, now)
@@ -312,6 +329,13 @@ class SmashView(
             if (clouds[i].ageMs >= CLOUD_MS) clouds.removeAt(i)
             i--
         }
+        stepFlyers(dtMs)
+        i = glows.size - 1
+        while (i >= 0) {
+            glows[i].ageMs += dtMs
+            if (glows[i].ageMs >= glows[i].lifeMs) glows.removeAt(i)
+            i--
+        }
         if (recoilMs > 0f) recoilMs = max(0f, recoilMs - dtMs)
         val holding = fingerDown && owner == Owner.SMASH && weapon in HELD
         if (holding) {
@@ -323,7 +347,6 @@ class SmashView(
             heldAlpha = max(0f, heldAlpha - dtMs / HELD_FADE_MS)
         }
         if (flashAlpha > 0f) flashAlpha = max(0f, flashAlpha - dtMs / 220f)
-        if (shakeMs > 0f) shakeMs -= dtMs
         if (cleanFadeMs >= 0f) {
             cleanFadeMs -= dtMs
             if (cleanFadeMs < 0f) {
@@ -359,7 +382,9 @@ class SmashView(
                 weaponDown(x, y)
                 kick()
             }
-            MotionEvent.ACTION_MOVE -> if (owner == Owner.SMASH) {
+            MotionEvent.ACTION_MOVE -> if (owner == Owner.BAR) {
+                if (bar.drag(e.x)) invalidate()
+            } else if (owner == Owner.SMASH) {
                 for (hIdx in 0 until e.historySize) moveTo(e.getHistoricalX(0, hIdx), e.getHistoricalY(0, hIdx))
                 moveTo(e.x, e.y)
                 kick()
@@ -446,6 +471,26 @@ class SmashView(
                 startLoop(Sfx.WATER_LOOP, 0.7f)
                 holdFire(now)
             }
+            WeaponId.SHOTGUN -> shotgun(x, y)
+            WeaponId.ROCKET -> launchRocket(x, y)
+            WeaponId.METEOR -> dropMeteor(x, y)
+            WeaponId.CLAW -> {
+                clawX = x
+                clawY = y
+                sounds.play(Sfx.GROWL, 0.55f, rng.range(0.9f, 1.1f), minGapMs = 1500)
+                haptics.pulse(20, 0.4f, force = true)
+            }
+            WeaponId.FREEZE -> {
+                startLoop(Sfx.FREEZE_LOOP, 0.6f)
+                holdFire(now)
+            }
+            WeaponId.PAINT -> {
+                paintIdx = (paintIdx + 1) % EffectsRenderer.PAINT_COLORS.size
+                startLoop(Sfx.PAINT_LOOP, 0.55f)
+                sounds.play(Sfx.SPLAT, 0.7f, rng.range(0.9f, 1.1f))
+                damageCanvas?.let { paintBlob(it, x, y, rng.range(16f, 22f) * dp, drips = true) }
+                holdFire(now)
+            }
         }
     }
 
@@ -472,6 +517,30 @@ class SmashView(
                 }
                 killTermitesOnSegment(x0, y0, x1, y1, WATER_R * dp, burnt = false)
             }
+            WeaponId.CLAW -> clawTo(x1, y1)
+            WeaponId.FREEZE -> {
+                val c = damageCanvas ?: return
+                val d = Geo.dist(x0, y0, x1, y1)
+                val steps = (d / (12f * dp)).toInt()
+                for (k in 1..steps) {
+                    val t = k.toFloat() / steps
+                    val fx0 = x0 + (x1 - x0) * t
+                    val fy0 = y0 + (y1 - y0) * t
+                    val r = rng.range(16f, 24f) * dp
+                    painter.frost(c, fx0, fy0, r, 0.1f, if (rng.chance(0.2f)) crystals(fx0, fy0, r) else NO_LINES)
+                }
+                killTermitesOnSegment(x0, y0, x1, y1, 22f * dp, burnt = false, frozen = true)
+            }
+            WeaponId.PAINT -> {
+                val c = damageCanvas ?: return
+                val d = Geo.dist(x0, y0, x1, y1)
+                val steps = (d / (7f * dp)).toInt()
+                for (k in 1..steps) {
+                    val t = k.toFloat() / steps
+                    paintBlob(c, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, rng.range(8f, 11f) * dp, drips = rng.chance(0.06f))
+                }
+                killTermitesOnSegment(x0, y0, x1, y1, 20f * dp, burnt = false)
+            }
             else -> {}
         }
     }
@@ -497,6 +566,8 @@ class SmashView(
                 haptics.pulse(30, 0.35f)
             }
             WeaponId.WATER_GUN -> water(fingerX, fingerY, now)
+            WeaponId.FREEZE -> freeze(fingerX, fingerY, now)
+            WeaponId.PAINT -> paintSpray(fingerX, fingerY, now)
             else -> {}
         }
     }
@@ -531,9 +602,10 @@ class SmashView(
                 rot = rng.range(0f, 360f), spin = rng.range(-720f, 720f), variant = rng.nextInt(3),
             )
         }
+        shockwaves += Shockwave(x, y, 46f * dp)
+        particles.spawn(PKind.FLASH, x, y, 0f, 0f, 0.07f, 26f * dp, rot = rng.range(0f, 90f))
         sounds.play(Sfx.HAMMER, 1f, rng.range(0.9f, 1.1f))
         haptics.pulse(55, 1f, force = true)
-        shake(110f, 3f * dp)
         killTermitesNear(x, y, 60f * dp, burnt = false)
         hit(x, y)
     }
@@ -547,7 +619,7 @@ class SmashView(
             c, sx, sy, holeR,
             CrackGenerator.generate(sx, sy, rng.range(12f, 26f) * dp, rng, spokes = 4 + rng.nextInt(3), withRings = false),
         )
-        particles.spawn(PKind.FLASH, sx, sy, 0f, 0f, 0.07f, rng.range(18f, 28f) * dp)
+        particles.spawn(PKind.FLASH, sx, sy, 0f, 0f, 0.07f, rng.range(18f, 28f) * dp, rot = rng.range(0f, 90f))
         val side = if (rng.nextBoolean()) 1f else -1f
         particles.spawn(
             PKind.SHELL, sx + side * 8f * dp, sy,
@@ -558,11 +630,11 @@ class SmashView(
             particles.spawn(PKind.DUST, sx, sy, rng.gauss() * 60f * dp, rng.gauss() * 60f * dp, 0.4f, rng.range(3f, 6f) * dp)
         }
         val (mx, my) = nozzle(WeaponId.MACHINE_GUN)
-        particles.spawn(PKind.FLASH, mx, my, 0f, 0f, 0.06f, rng.range(14f, 20f) * dp)
+        particles.spawn(PKind.FLASH, mx, my, 0f, 0f, 0.06f, rng.range(14f, 20f) * dp, rot = rng.range(0f, 90f))
         recoilMs = RECOIL_MS
+        recoilDp = 6f
         sounds.play(Sfx.GUNSHOT, 0.85f, rng.range(0.93f, 1.08f))
         haptics.pulse(22, 0.75f, force = true)
-        shake(50f, 1.6f * dp)
         killTermitesNear(sx, sy, 14f * dp, burnt = false)
         hit(sx, sy)
     }
@@ -629,21 +701,15 @@ class SmashView(
             val s = rng.range(60f, 260f) * dp
             particles.spawn(PKind.FLAME, x, y, cos(a) * s, sin(a) * s, rng.range(0.35f, 0.6f), rng.range(26f, 40f) * dp)
         }
-        particles.spawn(PKind.FLASH, x, y, 0f, 0f, 0.16f, 130f * dp)
+        particles.spawn(PKind.FLASH, x, y, 0f, 0f, 0.16f, 130f * dp, rot = rng.range(0f, 90f))
         shockwaves += Shockwave(x, y, 240f * dp)
         flashAlpha = max(flashAlpha, 0.5f)
-        shake(450f, 12f * dp)
         sounds.play(Sfx.EXPLOSION, 1f, rng.range(0.92f, 1.06f))
         haptics.boom()
         killTermitesNear(x, y, 120f * dp, burnt = true)
         hit(x, y)
         // Chain reaction: nearby bombs go off almost at once.
-        for (b in bombs) {
-            if (Geo.dist(x, y, b.x, b.y) < 130f * dp && b.fuseMs > 140f) {
-                b.fuseMs = 140f
-                b.nextTickMs = 0f
-            }
-        }
+        chainBombs(x, y, 130f * dp)
     }
 
     private fun lightning(x: Float, y: Float) {
@@ -741,9 +807,328 @@ class SmashView(
         }
     }
 
-    private fun shake(ms: Float, amp: Float) {
-        shakeAmp = if (shakeMs > 0f) max(shakeAmp, amp) else amp
-        shakeMs = max(shakeMs, ms)
+    // ---- spec 004: six new weapons -------------------------------------------------------------
+
+    private fun shotgun(x: Float, y: Float) {
+        val c = damageCanvas ?: return
+        val spread = 36f * dp
+        repeat(Limits.SHOTGUN_PELLETS) {
+            val a = rng.nextFloat() * Geo.TAU
+            val d = kotlin.math.sqrt(rng.nextFloat()) * spread
+            val sx = x + cos(a) * d
+            val sy = y + sin(a) * d
+            painter.bulletHole(
+                c, sx, sy, rng.range(2.6f, 3.5f) * dp,
+                CrackGenerator.generate(sx, sy, rng.range(8f, 18f) * dp, rng, spokes = 3 + rng.nextInt(3), withRings = false),
+            )
+            particles.spawn(PKind.DUST, sx, sy, rng.gauss() * 50f * dp, rng.gauss() * 50f * dp, 0.4f, rng.range(3f, 6f) * dp)
+            killTermitesNear(sx, sy, 14f * dp, burnt = false)
+        }
+        painter.crack(c, CrackGenerator.generate(x, y, rng.range(45f, 70f) * dp, rng, spokes = 6, withRings = false), 0.8f)
+        repeat(5) {
+            val a = rng.nextFloat() * Geo.TAU
+            val s = rng.range(120f, 320f) * dp
+            particles.spawn(
+                PKind.SHARD, x, y, cos(a) * s, sin(a) * s - 160f * dp, rng.range(0.6f, 1f), rng.range(2f, 3.5f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-720f, 720f), variant = rng.nextInt(3),
+            )
+        }
+        particles.spawn(PKind.FLASH, x, y, 0f, 0f, 0.08f, 44f * dp, rot = rng.range(0f, 90f))
+        val (mx, my) = nozzle(WeaponId.SHOTGUN)
+        particles.spawn(PKind.FLASH, mx, my, 0f, 0f, 0.08f, 28f * dp, rot = rng.range(0f, 90f))
+        repeat(3) {
+            particles.spawn(PKind.SMOKE, mx, my, rng.gauss() * 30f * dp, -rng.range(20f, 60f) * dp, 0.9f, rng.range(8f, 14f) * dp)
+        }
+        recoilMs = RECOIL_MS * 2f
+        recoilDp = 8f
+        sounds.play(Sfx.SHOTGUN, 1f, rng.range(0.95f, 1.05f))
+        haptics.pulse(60, 1f, force = true)
+        hit(x, y)
+        // pump and eject a red shell a moment later
+        postDelayed({
+            if (!hidden && isAttachedToWindow) {
+                sounds.play(Sfx.PUMP, 0.6f, rng.range(0.95f, 1.05f))
+                val side = if (x > width * 0.55f) -1f else 1f
+                particles.spawn(
+                    PKind.SHELL, x + side * 20f * dp, y + 30f * dp,
+                    side * rng.range(90f, 200f) * dp, -rng.range(320f, 480f) * dp, 2.6f, rng.range(4.5f, 5.2f) * dp,
+                    rot = rng.range(0f, 360f), spin = rng.range(-700f, 700f), variant = 1,
+                )
+                kick()
+            }
+        }, PUMP_DELAY_MS)
+    }
+
+    private fun launchRocket(x: Float, y: Float) {
+        if (rockets.size >= Limits.MAX_ROCKETS) {
+            sounds.play(Sfx.CLICK, 0.4f, 0.7f)
+            return
+        }
+        // Fired from the bottom corner on the far side, so the flight is long enough to see.
+        val fromLeft = x > width / 2f
+        val sx = if (fromLeft) -40f * dp else width + 40f * dp
+        val sy = height - insetBottom - rng.range(20f, 80f) * dp
+        val dur = (Geo.dist(sx, sy, x, y) / (ROCKET_SPEED * dp)).coerceIn(220f, 650f)
+        rockets += Flyer(sx, sy, x, y, dur, 0f)
+        sounds.play(Sfx.ROCKET, 0.9f, rng.range(0.95f, 1.08f))
+        haptics.pulse(25, 0.5f, force = true)
+    }
+
+    private fun dropMeteor(x: Float, y: Float) {
+        if (meteors.size >= Limits.MAX_METEORS) {
+            sounds.play(Sfx.CLICK, 0.4f, 0.7f)
+            return
+        }
+        // Falls at a slant from above the screen, coming in from the wider side.
+        val dir = if (x < width / 2f) 1f else -1f
+        val sy = -90f * dp
+        val sx = x + dir * (y - sy) * 0.55f
+        val dur = (Geo.dist(sx, sy, x, y) / (METEOR_SPEED * dp)).coerceIn(380f, 820f)
+        meteors += Flyer(sx, sy, x, y, dur, rng.range(-300f, 300f))
+        sounds.play(Sfx.METEOR, 0.9f, rng.range(0.92f, 1.08f))
+    }
+
+    private fun stepFlyers(dtMs: Float) {
+        var i = rockets.size - 1
+        while (i >= 0) {
+            val r = rockets[i]
+            r.ageMs += dtMs
+            val x = r.x(true)
+            val y = r.y(true)
+            val a = Math.toRadians(r.heading.toDouble())
+            val bx = x - cos(a).toFloat() * 46f * dp
+            val by = y - sin(a).toFloat() * 46f * dp
+            particles.spawn(PKind.SMOKE, bx, by, rng.gauss() * 25f * dp, rng.gauss() * 25f * dp, rng.range(0.8f, 1.3f), rng.range(9f, 14f) * dp)
+            particles.spawn(PKind.FLAME, bx, by, -cos(a).toFloat() * 120f * dp, -sin(a).toFloat() * 120f * dp, 0.18f, rng.range(8f, 12f) * dp)
+            if (r.ageMs >= r.durMs) {
+                rockets.removeAt(i)
+                rocketBlast(r.tx, r.ty)
+            }
+            i--
+        }
+        i = meteors.size - 1
+        while (i >= 0) {
+            val m = meteors[i]
+            m.ageMs += dtMs
+            val x = m.x(false)
+            val y = m.y(false)
+            repeat(3) {
+                particles.spawn(
+                    PKind.FLAME, x + rng.gauss() * 10f * dp, y + rng.gauss() * 10f * dp,
+                    (m.sx - m.tx) / m.durMs * 300f + rng.gauss() * 30f * dp, (m.sy - m.ty) / m.durMs * 300f,
+                    rng.range(0.25f, 0.45f), rng.range(14f, 24f) * dp,
+                )
+            }
+            if (rng.chance(0.5f)) particles.spawn(PKind.SMOKE, x, y, rng.gauss() * 20f * dp, -rng.range(10f, 50f) * dp, 1.2f, rng.range(12f, 20f) * dp)
+            if (rng.chance(0.4f)) sparks(x, y, 1, 200f, warm = true)
+            if (m.ageMs >= m.durMs) {
+                meteors.removeAt(i)
+                meteorImpact(m.tx, m.ty)
+            }
+            i--
+        }
+    }
+
+    private fun rocketBlast(x: Float, y: Float) {
+        damageCanvas?.let { c ->
+            painter.crack(c, CrackGenerator.generate(x, y, rng.range(90f, 120f) * dp, rng, spokes = 8 + rng.nextInt(3)), 1.1f)
+            painter.crater(c, x, y, rng.range(18f, 22f) * dp)
+        }
+        blastParticles(x, y, debris = 22, power = 0.75f)
+        glows += Glow(x, y, 60f * dp, Color.rgb(255, 120, 40), 650f)
+        shockwaves += Shockwave(x, y, 170f * dp)
+        flashAlpha = max(flashAlpha, 0.3f)
+        sounds.play(Sfx.EXPLOSION, 0.85f, rng.range(1.1f, 1.22f))
+        haptics.boom()
+        killTermitesNear(x, y, 100f * dp, burnt = true)
+        chainBombs(x, y, 110f * dp)
+        hit(x, y)
+    }
+
+    private fun meteorImpact(x: Float, y: Float) {
+        damageCanvas?.let { c ->
+            painter.crack(c, CrackGenerator.generate(x, y, rng.range(150f, 190f) * dp, rng, spokes = 10 + rng.nextInt(3)), 1.3f)
+            painter.crater(c, x, y, rng.range(30f, 36f) * dp)
+        }
+        blastParticles(x, y, debris = 34, power = 1f)
+        // hot molten rim that cools down
+        glows += Glow(x, y, 80f * dp, Color.rgb(255, 110, 30), 1500f)
+        glows += Glow(x, y, 40f * dp, Color.rgb(255, 230, 160), 500f)
+        shockwaves += Shockwave(x, y, 260f * dp, Color.rgb(255, 210, 160))
+        flashAlpha = max(flashAlpha, 0.45f)
+        sounds.play(Sfx.EXPLOSION, 1f, rng.range(0.74f, 0.82f))
+        haptics.boom()
+        killTermitesNear(x, y, 110f * dp, burnt = true)
+        chainBombs(x, y, 140f * dp)
+        hit(x, y)
+    }
+
+    private fun blastParticles(x: Float, y: Float, debris: Int, power: Float) {
+        repeat(debris) {
+            val a = rng.nextFloat() * Geo.TAU
+            val s = rng.range(260f, 850f) * dp * power
+            particles.spawn(
+                PKind.DEBRIS, x, y, cos(a) * s, sin(a) * s - 250f * dp, rng.range(0.9f, 1.6f), rng.range(2.5f, 7f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-800f, 800f), variant = rng.nextInt(3),
+            )
+        }
+        sparks(x, y, (24 * power).toInt(), 650f * power, warm = true)
+        repeat((12 * power).toInt()) {
+            val a = rng.nextFloat() * Geo.TAU
+            val s = rng.range(20f, 120f) * dp
+            particles.spawn(PKind.SMOKE, x, y, cos(a) * s, sin(a) * s, rng.range(1.2f, 2f), rng.range(20f, 34f) * dp)
+        }
+        repeat((10 * power).toInt()) {
+            val a = rng.nextFloat() * Geo.TAU
+            val s = rng.range(60f, 240f) * dp
+            particles.spawn(PKind.FLAME, x, y, cos(a) * s, sin(a) * s, rng.range(0.35f, 0.6f), rng.range(22f, 36f) * dp)
+        }
+        particles.spawn(PKind.FLASH, x, y, 0f, 0f, 0.15f, 110f * dp * power, rot = rng.range(0f, 90f))
+    }
+
+    /** Bombs near a blast go off almost at once. */
+    private fun chainBombs(x: Float, y: Float, radius: Float) {
+        for (b in bombs) {
+            if (Geo.dist(x, y, b.x, b.y) < radius && b.fuseMs > 140f) {
+                b.fuseMs = 140f
+                b.nextTickMs = 0f
+            }
+        }
+    }
+
+    /** Monster claw: three parallel gouges along the drag, cut in even steps. */
+    private fun clawTo(x: Float, y: Float) {
+        val c = damageCanvas ?: return
+        val d = Geo.dist(clawX, clawY, x, y)
+        if (d < CLAW_STEP * dp) return
+        val nx = -(y - clawY) / d
+        val ny = (x - clawX) / d
+        for (k in -1..1) {
+            val off = k * CLAW_GAP * dp
+            val w = (if (k == 0) 3.6f else 2.9f) * dp
+            painter.gouge(c, clawX + nx * off, clawY + ny * off, x + nx * off, y + ny * off, w)
+        }
+        if (rng.chance(0.5f)) {
+            particles.spawn(
+                PKind.SHARD, x, y, rng.gauss() * 120f * dp, -rng.range(80f, 220f) * dp, 0.7f, rng.range(1.5f, 2.6f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-900f, 900f),
+            )
+        }
+        sounds.play(Sfx.CLAW, 0.6f, rng.range(0.9f, 1.15f), minGapMs = 120)
+        haptics.pulse(15, 0.5f)
+        killTermitesOnSegment(clawX, clawY, x, y, 18f * dp, burnt = false)
+        streamHit(SystemClock.uptimeMillis(), x, y)
+        clawX = x
+        clawY = y
+    }
+
+    /** Freeze ray: frost spreads where it points, ice cools lasers, freezes bombs and bugs. */
+    private fun freeze(x: Float, y: Float, now: Long) {
+        val r = rng.range(20f, 30f) * dp
+        val fx0 = x + rng.gauss() * 4f * dp
+        val fy0 = y + rng.gauss() * 4f * dp
+        damageCanvas?.let { painter.frost(it, fx0, fy0, r, 0.12f, if (rng.chance(0.3f)) crystals(fx0, fy0, r) else NO_LINES) }
+        repeat(2) {
+            val a = rng.nextFloat() * Geo.TAU
+            val sp = rng.range(40f, 160f) * dp
+            particles.spawn(
+                PKind.ICE, x, y, cos(a) * sp, sin(a) * sp - 60f * dp, rng.range(0.3f, 0.6f), rng.range(1.2f, 2.2f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-600f, 600f), variant = rng.nextInt(2),
+            )
+        }
+        val cold = 26f * dp
+        var i = hotLines.size - 1
+        while (i >= 0) {
+            val h = hotLines[i]
+            if (Geo.distToSegment(x, y, h.x0, h.y0, h.x1, h.y1) < cold) hotLines.removeAt(i)
+            i--
+        }
+        i = bombs.size - 1
+        while (i >= 0) {
+            val b = bombs[i]
+            if (Geo.dist(x, y, b.x, b.y) < 30f * dp) {
+                bombs.removeAt(i)
+                damageCanvas?.let { painter.frost(it, b.x, b.y, 22f * dp, 0.8f, crystals(b.x, b.y, 18f * dp)) }
+                sounds.play(Sfx.ICE, 0.8f, rng.range(0.9f, 1.1f))
+                repeat(8) {
+                    val a = rng.nextFloat() * Geo.TAU
+                    particles.spawn(
+                        PKind.ICE, b.x, b.y, cos(a) * 160f * dp, sin(a) * 160f * dp - 100f * dp, 0.8f, rng.range(2f, 3.5f) * dp,
+                        rot = rng.range(0f, 360f), spin = rng.range(-600f, 600f),
+                    )
+                }
+            }
+            i--
+        }
+        killTermitesNear(x, y, 24f * dp, burnt = false, frozen = true)
+        haptics.pulse(15, 0.18f)
+        streamHit(now, x, y)
+    }
+
+    /** A little frost fern: a few branches out from the centre, each with two twigs. */
+    private fun crystals(x: Float, y: Float, r: Float): FloatArray {
+        val n = 3 + rng.nextInt(3)
+        val out = FloatArray(n * 12)
+        for (k in 0 until n) {
+            val a = rng.nextFloat() * Geo.TAU
+            val len = rng.range(0.45f, 0.85f) * r
+            val ex = x + cos(a) * len
+            val ey = y + sin(a) * len
+            val mx = x + cos(a) * len * 0.55f
+            val my = y + sin(a) * len * 0.55f
+            val tw = len * 0.35f
+            val o = k * 12
+            out[o] = x; out[o + 1] = y; out[o + 2] = ex; out[o + 3] = ey
+            out[o + 4] = mx; out[o + 5] = my
+            out[o + 6] = mx + cos(a + 1f) * tw; out[o + 7] = my + sin(a + 1f) * tw
+            out[o + 8] = mx; out[o + 9] = my
+            out[o + 10] = mx + cos(a - 1f) * tw; out[o + 11] = my + sin(a - 1f) * tw
+        }
+        return out
+    }
+
+    /** Paint blaster: blobs of wet paint at the finger, flying droplets from the nozzle. */
+    private fun paintSpray(x: Float, y: Float, now: Long) {
+        damageCanvas?.let {
+            paintBlob(it, x + rng.gauss() * 5f * dp, y + rng.gauss() * 5f * dp, rng.range(9f, 15f) * dp, drips = rng.chance(0.18f))
+        }
+        val (nx, ny) = nozzle(WeaponId.PAINT)
+        repeat(3) {
+            val f = rng.range(0f, 0.6f)
+            particles.spawn(
+                PKind.PAINT, nx + (x - nx) * f, ny + (y - ny) * f,
+                (x - nx) * 2.5f + rng.gauss() * 25f * dp, (y - ny) * 2.5f + rng.gauss() * 25f * dp,
+                rng.range(0.15f, 0.28f), rng.range(2f, 3.5f) * dp, variant = paintIdx,
+            )
+        }
+        if (rng.chance(0.4f)) {
+            val a = rng.nextFloat() * Geo.TAU
+            particles.spawn(
+                PKind.PAINT, x, y, cos(a) * 160f * dp, sin(a) * 160f * dp - 80f * dp, 0.4f, rng.range(1.5f, 2.8f) * dp,
+                variant = paintIdx,
+            )
+        }
+        killTermitesNear(x, y, 20f * dp, burnt = false)
+        haptics.pulse(12, 0.15f)
+        streamHit(now, x, y)
+    }
+
+    private fun paintBlob(c: Canvas, x: Float, y: Float, r: Float, drips: Boolean) {
+        val base = EffectsRenderer.PAINT_COLORS[paintIdx]
+        val color = Color.argb(238, Color.red(base), Color.green(base), Color.blue(base))
+        val outline = Shapes.blob(x, y, r, 14, 0.72f, 1.15f, rng)
+        val d = if (!drips) NO_LINES else {
+            val n = 1 + rng.nextInt(2)
+            FloatArray(n * 4).also { arr ->
+                for (k in 0 until n) {
+                    arr[k * 4] = x + rng.range(-0.6f, 0.6f) * r
+                    arr[k * 4 + 1] = y + r * 0.4f
+                    arr[k * 4 + 2] = rng.range(12f, 42f) * dp
+                    arr[k * 4 + 3] = rng.range(2.5f, 4.5f) * dp
+                }
+            }
+        }
+        painter.paint(c, outline, color, d)
     }
 
     // ---- weapon in the hand (spec 003 US2) ---------------------------------------------------
@@ -791,7 +1176,7 @@ class SmashView(
         if (sw.flip) c.scale(-1f, 1f)
         // pivot = the end of the handle, where the hand would be
         c.rotate(angle, 200f * scale, -27f * scale)
-        WeaponArt.drawHeld(c, WeaponId.HAMMER, 0f, 0f, 0f, false, scale, alpha)
+        WeaponArt.drawHeld(c, WeaponId.HAMMER, 0f, 0f, 0f, false, scale, alpha, shadowLift = 8f * dp * (1f + angle / 42f))
         c.restore()
     }
 
@@ -801,7 +1186,7 @@ class SmashView(
     /** Where the tool's tip (muzzle, nozzle, blade end) sits for a finger at (x, y). */
     private fun tipFor(w: WeaponId, x: Float, y: Float): Pair<Float, Float> {
         val a = Math.toRadians(heldAngle(x).toDouble())
-        val back = standoff(w) * dp + (if (w == WeaponId.MACHINE_GUN) recoilMs / RECOIL_MS * 6f * dp else 0f)
+        val back = standoff(w) * dp + recoilMs / RECOIL_MS * recoilDp * dp
         return Pair(x - cos(a).toFloat() * back, y - sin(a).toFloat() * back)
     }
 
@@ -816,7 +1201,10 @@ class SmashView(
             ty += rng.range(-1.5f, 1.5f) * dp
         }
         val angle = heldAngle(heldX)
-        WeaponArt.drawHeld(c, w, tx, ty, angle, mirror = angle < -90f, scale = HELD_SCALE * dp, alpha = heldAlpha)
+        WeaponArt.drawHeld(
+            c, w, tx, ty, angle, mirror = angle < -90f, scale = HELD_SCALE * dp, alpha = heldAlpha,
+            shadowLift = 12f * dp,
+        )
     }
 
     // ---- water gun (spec 003 US3) --------------------------------------------------------------
@@ -857,7 +1245,11 @@ class SmashView(
 
     // ---- termites die to every weapon (spec 003 US4) -------------------------------------------
 
-    private fun killTermite(idx: Int, burnt: Boolean) {
+    private fun killTermite(idx: Int, burnt: Boolean, frozen: Boolean = false) {
+        if (frozen) {
+            freezeTermite(idx)
+            return
+        }
         val t = termites.removeAt(idx)
         damageCanvas?.let { painter.splat(it, Shapes.splat(t.x, t.y, rng.range(7f, 10f) * dp, rng), burnt) }
         repeat(5) {
@@ -867,14 +1259,31 @@ class SmashView(
         sounds.play(Sfx.SQUISH, 0.8f, rng.range(0.9f, 1.15f), minGapMs = 40)
     }
 
-    private fun killTermitesNear(x: Float, y: Float, radius: Float, burnt: Boolean) {
+    private fun killTermitesNear(x: Float, y: Float, radius: Float, burnt: Boolean, frozen: Boolean = false) {
         if (termites.isEmpty()) return
-        for (idx in TermiteBrain.hitAll(termites, x, y, radius)) killTermite(idx, burnt)
+        for (idx in TermiteBrain.hitAll(termites, x, y, radius)) killTermite(idx, burnt, frozen)
     }
 
-    private fun killTermitesOnSegment(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, burnt: Boolean) {
+    private fun killTermitesOnSegment(
+        x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, burnt: Boolean, frozen: Boolean = false,
+    ) {
         if (termites.isEmpty()) return
-        for (idx in TermiteBrain.hitSegment(termites, x0, y0, x1, y1, radius)) killTermite(idx, burnt)
+        for (idx in TermiteBrain.hitSegment(termites, x0, y0, x1, y1, radius)) killTermite(idx, burnt, frozen)
+    }
+
+    /** Freeze ray: the bug turns to ice and shatters. */
+    private fun freezeTermite(idx: Int) {
+        val t = termites.removeAt(idx)
+        damageCanvas?.let { painter.frost(it, t.x, t.y, 14f * dp, 0.8f, crystals(t.x, t.y, 12f * dp)) }
+        repeat(7) {
+            val a = rng.nextFloat() * Geo.TAU
+            val sp = rng.range(80f, 220f) * dp
+            particles.spawn(
+                PKind.ICE, t.x, t.y, cos(a) * sp, sin(a) * sp - 120f * dp, rng.range(0.5f, 0.9f), rng.range(1.8f, 3.2f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-720f, 720f), variant = rng.nextInt(2),
+            )
+        }
+        sounds.play(Sfx.ICE, 0.7f, rng.range(0.9f, 1.2f), minGapMs = 60)
     }
 
     // ---- hide / show (spec 003 US1) ----------------------------------------------------------
@@ -930,7 +1339,9 @@ class SmashView(
         swings.clear()
         clouds.clear()
         flashAlpha = 0f
-        shakeMs = 0f
+        rockets.clear()
+        meteors.clear()
+        glows.clear()
         cleanFadeMs = CLEAN_MS
         sounds.play(Sfx.WHOOSH, 0.8f)
         haptics.pulse(25, 0.4f, force = true)
@@ -965,12 +1376,22 @@ class SmashView(
         const val MAX_SWINGS = 4
         const val HELD_FADE_MS = 220f
         const val RECOIL_MS = 50f
+        const val PUMP_DELAY_MS = 320L
         const val WATER_R = 24f
         const val HELD_SCALE = 0.66f
         const val HAMMER_SCALE = 0.55f
 
         /** Tools drawn in the hand while the finger is down. */
-        val HELD = setOf(WeaponId.MACHINE_GUN, WeaponId.FLAMETHROWER, WeaponId.LASER, WeaponId.CHAINSAW, WeaponId.WATER_GUN)
+        val HELD = setOf(
+            WeaponId.MACHINE_GUN, WeaponId.SHOTGUN, WeaponId.FLAMETHROWER, WeaponId.LASER, WeaponId.CHAINSAW,
+            WeaponId.CLAW, WeaponId.FREEZE, WeaponId.PAINT, WeaponId.WATER_GUN,
+        )
+
+        private val NO_LINES = FloatArray(0)
+        const val CLAW_GAP = 13f
+        const val CLAW_STEP = 9f
+        const val ROCKET_SPEED = 1.5f // dp per ms
+        const val METEOR_SPEED = 1.15f // dp per ms
 
         /** How far the tool's tip sits back from the finger, in dp. */
         fun standoff(w: WeaponId): Float = when (w) {
@@ -978,6 +1399,9 @@ class SmashView(
             WeaponId.FLAMETHROWER -> 46f
             WeaponId.LASER -> 56f
             WeaponId.WATER_GUN -> 66f
+            WeaponId.SHOTGUN -> 70f
+            WeaponId.FREEZE -> 58f
+            WeaponId.PAINT -> 62f
             else -> 0f
         }
     }

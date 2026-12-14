@@ -27,7 +27,24 @@ class HotLine(val x0: Float, val y0: Float, val x1: Float, val y1: Float) {
     var ageMs = 0f
 }
 
-class Shockwave(val x: Float, val y: Float, val maxR: Float) {
+class Shockwave(val x: Float, val y: Float, val maxR: Float, val color: Int = Color.WHITE) {
+    var ageMs = 0f
+}
+
+/** Something flying from (sx, sy) to (tx, ty) over [durMs] (spec 004 rocket and meteor). */
+class Flyer(val sx: Float, val sy: Float, val tx: Float, val ty: Float, val durMs: Float, val spin: Float) {
+    var ageMs = 0f
+    val t: Float get() = (ageMs / durMs).coerceIn(0f, 1f)
+
+    /** Rockets speed up as they go; meteors fall at a steady rate. */
+    fun pos(accelerate: Boolean): Float = if (accelerate) t * t * 0.4f + t * 0.6f else t
+    fun x(accelerate: Boolean) = sx + (tx - sx) * pos(accelerate)
+    fun y(accelerate: Boolean) = sy + (ty - sy) * pos(accelerate)
+    val heading: Float get() = Math.toDegrees(kotlin.math.atan2((ty - sy).toDouble(), (tx - sx).toDouble())).toFloat()
+}
+
+/** A fading glow on the glass (hot crater rim, rocket blast). */
+class Glow(val x: Float, val y: Float, val r: Float, val color: Int, val lifeMs: Float) {
     var ageMs = 0f
 }
 
@@ -102,10 +119,24 @@ class EffectsRenderer(private val dp: Float) {
                 PKind.FLASH -> {
                     sprite(c, p.x, p.y, p.size * (1f + t * 0.6f), Color.rgb(255, 238, 170), 1f - t)
                     sprite(c, p.x, p.y, p.size * 0.35f, Color.WHITE, 1f - t)
+                    drawStar(c, p.x, p.y, p.size * (0.9f + t * 0.5f), p.rot, (1f - t))
                 }
                 PKind.SHELL -> drawShell(c, p)
                 PKind.DEBRIS -> drawChunk(c, p, Color.rgb(48, 46, 44), Color.argb(160, 140, 140, 140))
                 PKind.SHARD -> drawChunk(c, p, Color.argb(170, 235, 245, 255), Color.argb(230, 255, 255, 255))
+                PKind.ICE -> {
+                    drawChunk(c, p, Color.argb(200, 200, 236, 255), Color.argb(240, 255, 255, 255))
+                    if (p.variant == 0) sprite(c, p.x, p.y, p.size * 1.4f, Color.rgb(190, 240, 255), (1f - t) * 0.5f)
+                }
+                PKind.PAINT -> {
+                    val col = PAINT_COLORS[p.variant.mod(PAINT_COLORS.size)]
+                    fill.color = col
+                    fill.alpha = ((1f - t * t) * 255).toInt()
+                    c.drawCircle(p.x, p.y, p.size, fill)
+                    fill.color = Color.WHITE
+                    fill.alpha = ((1f - t) * 120).toInt()
+                    c.drawCircle(p.x - p.size * 0.3f, p.y - p.size * 0.3f, p.size * 0.3f, fill)
+                }
                 PKind.WATER -> {
                     sprite(c, p.x, p.y, p.size * 1.6f, Color.rgb(90, 180, 255), (1f - t) * 0.55f)
                     sprite(c, p.x, p.y, p.size * 0.6f, Color.rgb(225, 245, 255), (1f - t) * 0.9f)
@@ -121,10 +152,14 @@ class EffectsRenderer(private val dp: Float) {
         c.rotate(p.rot)
         val len = p.size * 2.3f
         dst.set(-len / 2, -p.size / 2, len / 2, p.size / 2)
-        fill.color = Color.rgb(214, 160, 62)
+        // variant 1: red plastic shotgun shell with a brass base
+        fill.color = if (p.variant == 1) Color.rgb(214, 46, 46) else Color.rgb(214, 160, 62)
         fill.alpha = (fade * 255).toInt()
         c.drawRoundRect(dst, p.size / 2, p.size / 2, fill)
-        fill.color = Color.rgb(140, 96, 30)
+        fill.color = Color.argb(110, 255, 255, 255)
+        fill.alpha = (fade * 110).toInt()
+        c.drawRect(-len / 2 + p.size * 0.3f, -p.size * 0.32f, len / 2 - p.size * 0.6f, -p.size * 0.12f, fill)
+        fill.color = if (p.variant == 1) Color.rgb(220, 170, 70) else Color.rgb(140, 96, 30)
         fill.alpha = (fade * 255).toInt()
         c.drawRect(len / 2 - p.size * 0.5f, -p.size / 2, len / 2, p.size / 2, fill)
         c.restore()
@@ -149,6 +184,30 @@ class EffectsRenderer(private val dp: Float) {
         stroke.alpha = (Color.alpha(edge) * fade).toInt()
         stroke.strokeWidth = 0.8f * dp
         c.drawPath(path, stroke)
+        if (p.kind == PKind.SHARD || p.kind == PKind.ICE) {
+            // a glint that flashes as the piece tumbles
+            val g = (sin(Math.toRadians(p.rot.toDouble() * 2.0)).toFloat()).coerceAtLeast(0f)
+            stroke.color = Color.WHITE
+            stroke.alpha = (g * 255 * fade).toInt()
+            stroke.strokeWidth = 1.2f * dp
+            c.drawLine(-s * 0.5f, -s * 0.3f, s * 0.4f, -s * 0.55f, stroke)
+        }
+        c.restore()
+    }
+
+    private fun drawStar(c: Canvas, x: Float, y: Float, len: Float, rot: Float, a: Float) {
+        if (a <= 0.02f) return
+        c.save()
+        c.translate(x, y)
+        c.rotate(rot)
+        stroke.color = Color.rgb(255, 248, 220)
+        for (k in 0 until 4) {
+            stroke.alpha = (a * 230).toInt()
+            stroke.strokeWidth = (if (k % 2 == 0) 2.2f else 1.4f) * dp
+            val l = if (k % 2 == 0) len else len * 0.6f
+            c.drawLine(-l, 0f, l, 0f, stroke)
+            c.rotate(45f)
+        }
         c.restore()
     }
 
@@ -204,16 +263,23 @@ class EffectsRenderer(private val dp: Float) {
         c.drawLine(0f, -6.5f * u, 3f * u, -10f * u, stroke)
         c.drawLine(0f, -6.5f * u, -3f * u, -10f * u, stroke)
         // abdomen, thorax, head
-        fill.color = Color.argb(235, 236, 214, 170)
+        fill.color = Color.argb(60, 0, 0, 0)
+        c.drawOval(-3.4f * u + 1.2f * u, 1.7f * u, 3.4f * u + 1.2f * u, 10.7f * u, fill)
+        fill.color = Color.rgb(226, 178, 112)
         c.drawOval(-3.4f * u, 0.5f * u, 3.4f * u, 9.5f * u, fill)
-        stroke.color = Color.argb(120, 150, 120, 80)
+        fill.color = Color.argb(140, 255, 240, 200)
+        c.drawOval(-2.2f * u, 1.6f * u, -0.6f * u, 4.4f * u, fill)
+        stroke.color = Color.argb(140, 120, 72, 30)
         stroke.strokeWidth = 0.6f * u
         c.drawLine(-2.8f * u, 3.5f * u, 2.8f * u, 3.5f * u, stroke)
         c.drawLine(-2.6f * u, 6f * u, 2.6f * u, 6f * u, stroke)
-        fill.color = Color.rgb(214, 182, 132)
+        fill.color = Color.rgb(206, 150, 88)
         c.drawOval(-2.4f * u, -3f * u, 2.4f * u, 1.5f * u, fill)
-        fill.color = Color.rgb(160, 84, 40)
+        fill.color = Color.rgb(196, 98, 40)
         c.drawCircle(0f, -5f * u, 2.6f * u, fill)
+        fill.color = Color.WHITE
+        c.drawCircle(-1f * u, -5.6f * u, 0.7f * u, fill)
+        c.drawCircle(1f * u, -5.6f * u, 0.7f * u, fill)
         stroke.color = Color.rgb(60, 30, 15)
         stroke.strokeWidth = 0.9f * u
         c.drawLine(-1f * u, -7f * u, -0.3f * u, -8.6f * u, stroke)
@@ -271,10 +337,11 @@ class EffectsRenderer(private val dp: Float) {
 
     fun drawShockwave(c: Canvas, s: Shockwave, durationMs: Float) {
         val f = (s.ageMs / durationMs).coerceIn(0f, 1f)
-        stroke.color = Color.WHITE
+        val ease = 1f - (1f - f) * (1f - f)
+        stroke.color = s.color
         stroke.alpha = ((1f - f) * 180).toInt()
         stroke.strokeWidth = (1f - f) * 10f * dp + 1f
-        c.drawCircle(s.x, s.y, 18f * dp + s.maxR * f, stroke)
+        c.drawCircle(s.x, s.y, 12f * dp + s.maxR * ease, stroke)
     }
 
     /** Laser beam from the emitter to the burn point. */
@@ -306,7 +373,73 @@ class EffectsRenderer(private val dp: Float) {
         sprite(c, x, y, 10f * dp, Color.WHITE, 0.7f)
     }
 
+    // ---- spec 004 live effects ----------------------------------------------------------------
+
+    /** A rocket in flight: exhaust glow behind it, then the rocket picture. */
+    fun drawRocket(c: Canvas, r: Flyer, nowMs: Long) {
+        val x = r.x(true)
+        val y = r.y(true)
+        val a = Math.toRadians(r.heading.toDouble())
+        val bx = x - kotlin.math.cos(a).toFloat() * 46f * dp
+        val by = y - kotlin.math.sin(a).toFloat() * 46f * dp
+        val flick = 0.8f + 0.2f * sin(nowMs / 17f)
+        sprite(c, bx, by, 26f * dp * flick, Color.rgb(255, 140, 40), 0.9f)
+        sprite(c, bx, by, 11f * dp * flick, Color.rgb(255, 250, 220), 1f)
+        WeaponArt.drawMissile(c, x, y, r.heading, 48f * dp, 14f * dp)
+    }
+
+    /** A falling meteor: a fiery halo, then the spinning rock. */
+    fun drawMeteor(c: Canvas, m: Flyer, nowMs: Long) {
+        val x = m.x(false)
+        val y = m.y(false)
+        val flick = 0.85f + 0.15f * sin(nowMs / 23f)
+        val size = 44f * dp
+        sprite(c, x, y, size * 1.25f * flick, Color.rgb(255, 120, 30), 0.75f)
+        sprite(c, x, y, size * 0.75f, Color.rgb(255, 230, 150), 0.6f)
+        WeaponArt.drawRock(c, x, y, m.spin * m.ageMs / 1000f, size, 0f)
+    }
+
+    fun drawGlow(c: Canvas, g: Glow) {
+        val f = (g.ageMs / g.lifeMs).coerceIn(0f, 1f)
+        sprite(c, g.x, g.y, g.r * (1f + f * 0.2f), g.color, (1f - f) * 0.85f)
+    }
+
+    /** Freeze ray: a pale blue beam with a frosty halo at the end. */
+    fun drawFreezeBeam(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, nowMs: Long) {
+        val w = 1f + 0.18f * sin(nowMs / 19f)
+        stroke.color = Color.rgb(120, 210, 255)
+        stroke.alpha = 100
+        stroke.strokeWidth = 14f * dp * w
+        c.drawLine(x0, y0, x1, y1, stroke)
+        stroke.color = Color.rgb(220, 245, 255)
+        stroke.alpha = 230
+        stroke.strokeWidth = 4f * dp
+        c.drawLine(x0, y0, x1, y1, stroke)
+        sprite(c, x1, y1, 30f * dp * w, Color.rgb(170, 230, 255), 0.6f)
+        sprite(c, x1, y1, 10f * dp, Color.WHITE, 0.9f)
+        sprite(c, x0, y0, 12f * dp * w, Color.rgb(170, 230, 255), 0.8f)
+    }
+
+    /** Paint spray cone from the nozzle to the finger, in the current colour. */
+    fun drawPaintSpray(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int, nowMs: Long) {
+        val w = 1f + 0.15f * sin(nowMs / 29f)
+        stroke.color = color
+        stroke.alpha = 70
+        stroke.strokeWidth = 16f * dp * w
+        c.drawLine(x0, y0, x1, y1, stroke)
+        stroke.alpha = 140
+        stroke.strokeWidth = 6f * dp
+        c.drawLine(x0, y0, x1, y1, stroke)
+        sprite(c, x1, y1, 22f * dp * w, color, 0.45f)
+    }
+
     companion object {
+        /** Paint blaster colours: one per press, in turn. */
+        val PAINT_COLORS = intArrayOf(
+            Color.rgb(255, 64, 129), Color.rgb(46, 196, 255), Color.rgb(255, 210, 63),
+            Color.rgb(87, 217, 106), Color.rgb(170, 110, 255), Color.rgb(255, 128, 40),
+        )
+
         fun lerp(a: Int, b: Int, t: Float): Int {
             val k = t.coerceIn(0f, 1f)
             return Color.argb(

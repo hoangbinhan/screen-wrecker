@@ -3,8 +3,10 @@ package com.hoangbinhan.screenwrecker.overlay
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.text.TextUtils
 import android.text.TextPaint
 import com.hoangbinhan.screenwrecker.R
@@ -14,7 +16,8 @@ import com.hoangbinhan.screenwrecker.core.WeaponId
 /**
  * The floating weapon bar, drawn inside SmashView so it always sits above the damage and never
  * needs a second window. Two rows: a utility row (weapon name, Hide, Clean, Move, Exit) and the
- * weapons, each shown with its colour picture from [WeaponArt].
+ * weapons, each shown with its colour picture from [WeaponArt]. When the weapons do not all fit,
+ * the weapon row scrolls sideways with a drag (spec 004 FR-005); a short tap still selects.
  */
 class WeaponBar(private val context: Context, private val dp: Float) {
 
@@ -33,6 +36,15 @@ class WeaponBar(private val context: Context, private val dp: Float) {
     private val utilSlots = Array(UTIL.size) { RectF() } // HIDE, CLEAN, MOVE, EXIT
     private var iconPx = 28f
     private var pressed = -1 // weapon index, or 100+k for utility buttons
+
+    // horizontal scroll of the weapon row
+    private var slotW = 0f
+    private var scrollX = 0f
+    private var maxScroll = 0f
+    private var downX = 0f
+    private var downScroll = 0f
+    private var dragging = false
+    private val fade = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 18, 18, 24) }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -74,15 +86,39 @@ class WeaponBar(private val context: Context, private val dp: Float) {
             weaponRow.set(left, y1 - rowH, left + barW, y1)
             layoutUtil(left, barW, y1 - rowH - gap - utilH, utilH)
         }
-        val slotW = barW / weapons.size
-        for (i in weapons.indices) {
-            slots[i].set(left + i * slotW, weaponRow.top, left + (i + 1) * slotW, weaponRow.bottom)
-        }
-        iconPx = minOf(slotW * 0.86f, rowH * 0.7f)
+        val pad = 6f * dp
+        val inner = barW - 2 * pad
+        slotW = maxOf(inner / weapons.size, 54f * dp)
+        maxScroll = maxOf(0f, slotW * weapons.size - inner)
+        scrollX = scrollX.coerceIn(0f, maxScroll)
+        placeSlots()
+        if (maxScroll > 0f) scrollToSelected()
+        iconPx = minOf(slotW * 0.86f, rowH * 0.74f)
         label.textSize = 14f * dp
         hint.textSize = 11f * dp
         border.strokeWidth = 1f * dp
         highlight.strokeWidth = 2f * dp
+    }
+
+    private fun placeSlots() {
+        val x0 = weaponRow.left + 6f * dp - scrollX
+        for (i in weapons.indices) {
+            slots[i].set(x0 + i * slotW, weaponRow.top, x0 + (i + 1) * slotW, weaponRow.bottom)
+        }
+    }
+
+    /** Scrolls just enough that the selected weapon is fully visible. */
+    fun scrollToSelected() {
+        if (maxScroll <= 0f) return
+        val i = weapons.indexOf(selected)
+        val viewL = weaponRow.left + 6f * dp
+        val viewR = weaponRow.right - 6f * dp
+        val l = viewL + i * slotW - scrollX
+        val r = l + slotW
+        if (l < viewL) scrollX -= viewL - l + slotW * 0.5f
+        if (r > viewR) scrollX += r - viewR + slotW * 0.5f
+        scrollX = scrollX.coerceIn(0f, maxScroll)
+        placeSlots()
     }
 
     private fun layoutUtil(left: Float, barW: Float, top: Float, h: Float) {
@@ -106,19 +142,38 @@ class WeaponBar(private val context: Context, private val dp: Float) {
     }
 
     private fun indexAt(x: Float, y: Float): Int {
-        for (i in slots.indices) if (slots[i].contains(x, y)) return i
+        if (weaponRow.contains(x, y)) {
+            for (i in slots.indices) if (slots[i].contains(x, y)) return i
+        }
         for (k in utilSlots.indices) if (utilSlots[k].contains(x, y)) return 100 + k
         return -1
     }
 
     fun press(x: Float, y: Float) {
         pressed = indexAt(x, y)
+        downX = x
+        downScroll = scrollX
+        dragging = false
+    }
+
+    /** Finger moved during a press: drags the weapon row once it moves past a small slop. */
+    fun drag(x: Float): Boolean {
+        if (maxScroll <= 0f || pressed !in weapons.indices) return false
+        if (!dragging && kotlin.math.abs(x - downX) > 8f * dp) dragging = true
+        if (!dragging) return false
+        scrollX = (downScroll - (x - downX)).coerceIn(0f, maxScroll)
+        placeSlots()
+        return true
     }
 
     /** Ends a press; returns the action when the finger lifts on the same button it went down on. */
     fun release(x: Float, y: Float, commit: Boolean): Hit {
         val start = pressed
         pressed = -1
+        if (dragging) {
+            dragging = false
+            return Hit(Action.NONE)
+        }
         if (!commit || start < 0 || indexAt(x, y) != start) return Hit(Action.NONE)
         return when (start) {
             100 -> Hit(Action.HIDE)
@@ -134,8 +189,11 @@ class WeaponBar(private val context: Context, private val dp: Float) {
         // weapons row
         c.drawRoundRect(weaponRow, r, r, bg)
         c.drawRoundRect(weaponRow, r, r, border)
+        c.save()
+        c.clipRect(weaponRow.left + 3f * dp, weaponRow.top, weaponRow.right - 3f * dp, weaponRow.bottom)
         for (i in weapons.indices) {
             val s = slots[i]
+            if (s.right < weaponRow.left || s.left > weaponRow.right) continue
             val cx = s.centerX()
             val cy = s.centerY()
             val inset = 3f * dp
@@ -144,8 +202,15 @@ class WeaponBar(private val context: Context, private val dp: Float) {
             if (weapons[i] == selected) {
                 c.drawRoundRect(tmpRect, rr, rr, highlightFill)
                 c.drawRoundRect(tmpRect, rr, rr, highlight)
-            } else if (pressed == i) c.drawRoundRect(tmpRect, rr, rr, pressPaint)
+            } else if (pressed == i && !dragging) c.drawRoundRect(tmpRect, rr, rr, pressPaint)
             WeaponArt.drawIcon(c, weapons[i], cx, cy, iconPx)
+        }
+        c.restore()
+        // soft edges hint that more weapons are hidden on that side
+        if (maxScroll > 0f) {
+            val fw = 22f * dp
+            if (scrollX > 1f) edgeFade(c, weaponRow.left, weaponRow.left + fw, r, true)
+            if (scrollX < maxScroll - 1f) edgeFade(c, weaponRow.right - fw, weaponRow.right, r, false)
         }
         // label pill: current weapon + gesture hint
         c.drawRoundRect(labelPill, labelPill.height() / 2, labelPill.height() / 2, bg)
@@ -175,6 +240,30 @@ class WeaponBar(private val context: Context, private val dp: Float) {
         }
     }
 
+    private fun edgeFade(c: Canvas, l: Float, rgt: Float, rad: Float, left: Boolean) {
+        val solid = Color.argb(235, 18, 18, 24)
+        val clear = Color.argb(0, 18, 18, 24)
+        fade.shader = LinearGradient(l, 0f, rgt, 0f, if (left) solid else clear, if (left) clear else solid, Shader.TileMode.CLAMP)
+        c.save()
+        c.clipRect(l, weaponRow.top, rgt, weaponRow.bottom)
+        c.drawRoundRect(weaponRow, rad, rad, fade)
+        c.restore()
+        fade.shader = null
+        // a small chevron
+        val cy = weaponRow.centerY()
+        val cx = if (left) l + 7f * dp else rgt - 7f * dp
+        val d = if (left) -1f else 1f
+        chevron.strokeWidth = 2f * dp
+        c.drawLine(cx - d * 3f * dp, cy - 6f * dp, cx + d * 3f * dp, cy, chevron)
+        c.drawLine(cx + d * 3f * dp, cy, cx - d * 3f * dp, cy + 6f * dp, chevron)
+    }
+
+    private val chevron = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = Color.argb(200, 255, 255, 255)
+    }
+
     fun nameOf(w: WeaponId): String = names[w] ?: w.name
 
     companion object {
@@ -190,6 +279,12 @@ class WeaponBar(private val context: Context, private val dp: Float) {
             WeaponId.CHAINSAW -> R.string.weapon_chainsaw
             WeaponId.TERMITES -> R.string.weapon_termites
             WeaponId.WATER_GUN -> R.string.weapon_water_gun
+            WeaponId.SHOTGUN -> R.string.weapon_shotgun
+            WeaponId.ROCKET -> R.string.weapon_rocket
+            WeaponId.METEOR -> R.string.weapon_meteor
+            WeaponId.CLAW -> R.string.weapon_claw
+            WeaponId.FREEZE -> R.string.weapon_freeze
+            WeaponId.PAINT -> R.string.weapon_paint
         }
 
         fun nameOf(context: Context, w: WeaponId): String = context.getString(nameRes(w))

@@ -11,6 +11,12 @@
     <string name="weapon_chainsaw">Chainsaw</string>
     <string name="weapon_termites">Termites</string>
     <string name="weapon_water_gun">Water gun</string>
+    <string name="weapon_shotgun">Shotgun</string>
+    <string name="weapon_rocket">Rocket launcher</string>
+    <string name="weapon_meteor">Meteor</string>
+    <string name="weapon_claw">Monster claw</string>
+    <string name="weapon_freeze">Freeze ray</string>
+    <string name="weapon_paint">Paint blaster</string>
     <string name="hint_tap">tap</string>
     <string name="hint_hold">hold &amp; drag</string>
 
@@ -26,7 +32,7 @@
     <string name="main_running">The smash layer is on. Go to your home screen to use it.</string>
     <string name="main_how_title">How it works</string>
     <string name="main_how_1">Tap Start. You go to your home screen with a clear layer on top.</string>
-    <string name="main_how_2">Pick a weapon on the bar, then tap or drag to wreck the screen.</string>
+    <string name="main_how_2">Pick a weapon on the bar (swipe it sideways to see them all), then tap or drag to wreck the screen.</string>
     <string name="main_how_3">The sparkle button wipes everything. The red X (or Stop in the notification) closes the layer. Your real screen is never touched.</string>
     <string name="main_how_4">The eye button hides the layer so you can use your phone and open another screen. Tap the round bubble to bring the layer back.</string>
     <string name="main_weapons">Arsenal</string>

@@ -78,8 +78,10 @@ class ShapesTest {
 }
 
 class WeaponTest {
-    @Test fun barHasNineWeaponsAndDefaultIsHammer() {
-        assertEquals(9, WeaponId.entries.size)
+    @Test fun barHasFifteenWeaponsAndDefaultIsHammer() {
+        assertEquals(15, WeaponId.entries.size)
+        assertEquals(FireMode.TAP, WeaponId.ROCKET.mode)
+        assertEquals(FireMode.CONTINUOUS, WeaponId.PAINT.mode)
         assertEquals(FireMode.CONTINUOUS, WeaponId.WATER_GUN.mode)
         assertEquals(WeaponId.HAMMER, WeaponId.fromName(null))
         assertEquals(WeaponId.HAMMER, WeaponId.fromName("NOPE"))

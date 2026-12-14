@@ -34,6 +34,16 @@ object SoundSynth {
         CLICK(false),
         WATER_LOOP(true),
         FIZZ(false),
+        SHOTGUN(false),
+        PUMP(false),
+        ROCKET(false),
+        METEOR(false),
+        PAINT_LOOP(true),
+        SPLAT(false),
+        FREEZE_LOOP(true),
+        ICE(false),
+        CLAW(false),
+        GROWL(false),
     }
 
     fun render(sfx: Sfx): FloatArray {
@@ -55,6 +65,16 @@ object SoundSynth {
             Sfx.CLICK -> click()
             Sfx.WATER_LOOP -> waterLoop(rng)
             Sfx.FIZZ -> fizz(rng)
+            Sfx.SHOTGUN -> shotgun(rng)
+            Sfx.PUMP -> pump(rng)
+            Sfx.ROCKET -> rocket(rng)
+            Sfx.METEOR -> meteor(rng)
+            Sfx.PAINT_LOOP -> paintLoop(rng)
+            Sfx.SPLAT -> splat(rng)
+            Sfx.FREEZE_LOOP -> freezeLoop(rng)
+            Sfx.ICE -> ice(rng)
+            Sfx.CLAW -> claw(rng)
+            Sfx.GROWL -> growl(rng)
         }
         return normalize(raw, 0.89f)
     }
@@ -339,6 +359,180 @@ object SoundSynth {
             lp += a * (noise(rng) - lp)
             val env = sin(PI.toFloat() * p)
             x[i] = lp * env
+        }
+        return x
+    }
+
+    // ---- spec 004 recipes ---------------------------------------------------------------------
+
+    private val tau = 2f * PI.toFloat()
+
+    /** Big, wide blast: heavier and longer than the machine gun. */
+    private fun shotgun(rng: Random): FloatArray {
+        val x = buf(0.7f)
+        var lp = 0f
+        var lp2 = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val a = lpCoef(600f + 5200f * decay(tt, 0.03f))
+            lp += a * (noise(rng) - lp)
+            lp2 += lpCoef(250f) * (noise(rng) - lp2)
+            val crack = lp * 1.6f * decay(tt, 0.05f) * attack(tt, 0.5f)
+            val boom = sin(tau * (55f + 50f * decay(tt, 0.04f)) * tt) * decay(tt, 0.12f) * 0.9f
+            val tail = lp2 * 2.5f * decay(tt, 0.22f)
+            x[i] = crack + boom + tail
+        }
+        return x
+    }
+
+    /** Pump action: two short mechanical clacks. */
+    private fun pump(rng: Random): FloatArray {
+        val x = buf(0.32f)
+        val hits = floatArrayOf(0.0f, 0.17f)
+        var bp = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            var s = 0f
+            for ((k, h) in hits.withIndex()) {
+                val st = tt - h
+                if (st >= 0f) {
+                    s += (noise(rng) * 0.6f + sin(tau * (k * 300f + 900f) * st) * 0.5f) * decay(st, 0.012f)
+                    s += sin(tau * 2400f * st) * decay(st, 0.02f) * 0.25f
+                }
+            }
+            bp += lpCoef(5000f) * (s - bp)
+            x[i] = bp
+        }
+        return x
+    }
+
+    /** Rocket launch: ignition pop, then a roaring whoosh that moves away. */
+    private fun rocket(rng: Random): FloatArray {
+        val x = buf(0.6f)
+        var lp = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val pop = sin(tau * 110f * tt) * decay(tt, 0.03f) * 0.8f
+            lp += lpCoef(900f + 2500f * (1f - decay(tt, 0.12f))) * (noise(rng) - lp)
+            val env = attack(tt, 25f) * decay(tt, 0.3f)
+            x[i] = pop + lp * 2.4f * env
+        }
+        return x
+    }
+
+    /** Meteor coming in: a descending fiery roar. */
+    private fun meteor(rng: Random): FloatArray {
+        val x = buf(0.75f)
+        var lp = 0f
+        var crackle = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val p = tt / 0.75f
+            lp += lpCoef(2600f - 2000f * p) * (noise(rng) - lp)
+            if (rng.nextFloat() < 0.003f) crackle = rng.nextFloat()
+            crackle *= 0.985f
+            val env = (0.2f + p) * (1f - decay(0.75f - tt, 0.02f))
+            x[i] = (lp * 2.5f + noise(rng) * crackle * 0.4f) * env
+        }
+        return x
+    }
+
+    /** Aerosol paint: hissy spray with a soft rattle. Loopable. */
+    private fun paintLoop(rng: Random): FloatArray {
+        val x = buf(1.2f)
+        var hi = 0f
+        var lo = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val n = noise(rng)
+            hi += lpCoef(9000f) * (n - hi)
+            lo += lpCoef(2200f) * (n - lo)
+            val rattle = sin(tau * 9f * tt) * 0.08f
+            x[i] = (hi - lo) * (1.3f + rattle)
+        }
+        return makeLoopable(x, SAMPLE_RATE / 10)
+    }
+
+    /** Wet paint splat. */
+    private fun splat(rng: Random): FloatArray {
+        val x = buf(0.25f)
+        var lp = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            lp += lpCoef(1400f) * (noise(rng) - lp)
+            x[i] = (lp * 2.2f + sin(tau * (200f + 300f * decay(tt, 0.02f)) * tt) * 0.4f) * decay(tt, 0.05f) * attack(tt, 1f)
+        }
+        return x
+    }
+
+    /** Freeze ray: icy hiss with a shimmering high chord. Loopable (whole cycles per second). */
+    private fun freezeLoop(rng: Random): FloatArray {
+        val x = buf(1f)
+        var hi = 0f
+        var lo = 0f
+        for (i in x.indices) {
+            val tt = i.toDouble() / SAMPLE_RATE
+            val n = noise(rng)
+            hi += lpCoef(8000f) * (n - hi)
+            lo += lpCoef(3000f) * (n - lo)
+            val shimmer = (kotlin.math.sin(2 * PI * 1760 * tt) + kotlin.math.sin(2 * PI * 2217 * tt) * 0.7 +
+                kotlin.math.sin(2 * PI * 2637 * tt) * 0.5).toFloat() * (0.5f + 0.5f * kotlin.math.sin(2 * PI * 6 * tt).toFloat())
+            x[i] = (hi - lo) * 0.9f + shimmer * 0.12f
+        }
+        return makeLoopable(x, SAMPLE_RATE / 10)
+    }
+
+    /** Ice cracking and shattering. */
+    private fun ice(rng: Random): FloatArray {
+        val x = buf(0.45f)
+        val pings = List(7) { floatArrayOf(rng.nextFloat() * 0.25f, 2500f + rng.nextFloat() * 4500f) }
+        for (i in x.indices) {
+            val tt = t(i)
+            var s = noise(rng) * decay(tt, 0.02f) * 0.8f
+            for (p in pings) {
+                val st = tt - p[0]
+                if (st >= 0f) s += sin(tau * p[1] * st) * decay(st, 0.05f) * 0.3f
+            }
+            x[i] = s
+        }
+        return x
+    }
+
+    /** Claws dragged across glass: three quick scraping strokes. */
+    private fun claw(rng: Random): FloatArray {
+        val x = buf(0.4f)
+        var bp = 0f
+        var lo = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val n = noise(rng)
+            bp += lpCoef(6000f) * (n - bp)
+            lo += lpCoef(1500f) * (n - lo)
+            var env = 0f
+            for (k in 0..2) {
+                val st = tt - k * 0.03f
+                if (st >= 0f) env += attack(st, 3f) * decay(st, 0.09f)
+            }
+            val squeal = sin(tau * (3200f - 900f * tt) * tt) * 0.15f
+            x[i] = ((bp - lo) * 1.8f + squeal) * env
+        }
+        return x
+    }
+
+    /** Low monster growl: rough saw wave with fast tremolo. */
+    private fun growl(rng: Random): FloatArray {
+        val x = buf(0.7f)
+        var phase = 0f
+        var lp = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val f = 75f + 15f * sin(tau * 3f * tt) + noise(rng) * 4f
+            phase = (phase + f / SAMPLE_RATE) % 1f
+            val saw = phase * 2f - 1f
+            lp += lpCoef(700f) * (saw - lp)
+            val trem = 0.6f + 0.4f * sin(tau * 28f * tt)
+            val env = attack(tt, 60f) * decay(tt, 0.35f)
+            x[i] = (lp * 1.5f + noise(rng) * 0.1f) * trem * env
         }
         return x
     }

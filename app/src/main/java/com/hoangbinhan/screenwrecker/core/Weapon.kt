@@ -10,7 +10,8 @@ enum class FireMode {
 }
 
 /**
- * The v1 arsenal (spec 001, User Story 2). Order here is the order on the weapon bar.
+ * The arsenal (spec 001 US2, spec 003 water gun, spec 004 six more). Order here is the order on
+ * the weapon bar.
  * [intervalMs] is the minimum time between repeated actions for CONTINUOUS weapons.
  */
 enum class WeaponId(
@@ -20,11 +21,17 @@ enum class WeaponId(
 ) {
     HAMMER(FireMode.TAP, 0, false),
     MACHINE_GUN(FireMode.CONTINUOUS, 80, false),
+    SHOTGUN(FireMode.TAP, 0, false),
     FLAMETHROWER(FireMode.CONTINUOUS, 30, true),
     BOMB(FireMode.TAP, 0, false),
+    ROCKET(FireMode.TAP, 0, false),
     LIGHTNING(FireMode.TAP, 0, false),
+    METEOR(FireMode.TAP, 0, false),
     LASER(FireMode.CONTINUOUS, 16, true),
     CHAINSAW(FireMode.CONTINUOUS, 25, true),
+    CLAW(FireMode.CONTINUOUS, 20, false),
+    FREEZE(FireMode.CONTINUOUS, 30, true),
+    PAINT(FireMode.CONTINUOUS, 45, true),
     TERMITES(FireMode.TAP, 0, false),
     WATER_GUN(FireMode.CONTINUOUS, 30, true),
     ;
@@ -62,4 +69,7 @@ object Limits {
     const val MAX_TERMITES = 40
     const val TERMITES_PER_TAP = 6
     const val MAX_PARTICLES = 700
+    const val MAX_ROCKETS = 6
+    const val MAX_METEORS = 4
+    const val SHOTGUN_PELLETS = 9
 }

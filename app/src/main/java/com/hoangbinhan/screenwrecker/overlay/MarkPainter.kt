@@ -200,4 +200,120 @@ class MarkPainter(private val dp: Float) {
         stroke.strokeWidth = 3f * dp
         c.drawPath(path, stroke)
     }
+
+    // ---- spec 004 marks ---------------------------------------------------------------------
+
+    /**
+     * Wet paint: a glossy blob in [color] with drips running down. Drips are (x, y, length, width)
+     * groups in [drips].
+     */
+    fun paint(c: Canvas, outline: FloatArray, color: Int, drips: FloatArray) {
+        path.rewind()
+        appendPoly(outline, true)
+        fill.color = color
+        c.drawPath(path, fill)
+        // darker rim so the colour reads on bright wallpapers
+        stroke.color = darker(color, 0.7f)
+        stroke.alpha = 150
+        stroke.strokeWidth = 1.2f * dp
+        c.drawPath(path, stroke)
+        var i = 0
+        while (i + 3 < drips.size) {
+            val x = drips[i]
+            val y = drips[i + 1]
+            val len = drips[i + 2]
+            val w = drips[i + 3]
+            stroke.color = color
+            stroke.strokeWidth = w
+            c.drawLine(x, y, x, y + len, stroke)
+            fill.color = color
+            c.drawCircle(x, y + len, w * 0.75f, fill)
+            fill.color = Color.argb(110, 255, 255, 255)
+            c.drawCircle(x - w * 0.2f, y + len - w * 0.2f, w * 0.22f, fill)
+            i += 4
+        }
+        // glossy highlight
+        if (outline.size >= 4) {
+            var cx = 0f
+            var cy = 0f
+            var n = 0
+            var k = 0
+            while (k + 1 < outline.size) {
+                cx += outline[k]; cy += outline[k + 1]; n++; k += 2
+            }
+            cx /= n; cy /= n
+            fill.color = Color.argb(90, 255, 255, 255)
+            c.drawOval(cx - 6f * dp, cy - 7f * dp, cx + 1f * dp, cy - 3f * dp, fill)
+        }
+    }
+
+    /** Frost: a pale icy haze with fern-like crystals. [crystals] are line segments x0,y0,x1,y1. */
+    fun frost(c: Canvas, x: Float, y: Float, r: Float, strength: Float, crystals: FloatArray) {
+        val s = strength.coerceIn(0f, 1f)
+        gradientPaint.shader = RadialGradient(
+            x, y, r,
+            intArrayOf(
+                Color.argb((200 * s).toInt(), 236, 248, 255),
+                Color.argb((140 * s).toInt(), 190, 228, 255),
+                Color.argb((50 * s).toInt(), 160, 210, 255),
+                Color.TRANSPARENT,
+            ),
+            floatArrayOf(0f, 0.4f, 0.75f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        c.drawCircle(x, y, r, gradientPaint)
+        gradientPaint.shader = null
+        stroke.strokeWidth = 1.6f * dp
+        stroke.color = Color.argb(70, 40, 90, 140)
+        var i = 0
+        while (i + 3 < crystals.size) {
+            c.drawLine(crystals[i], crystals[i + 1] + 0.8f * dp, crystals[i + 2], crystals[i + 3] + 0.8f * dp, stroke)
+            i += 4
+        }
+        stroke.strokeWidth = 1f * dp
+        stroke.color = Color.argb(235, 255, 255, 255)
+        i = 0
+        while (i + 3 < crystals.size) {
+            c.drawLine(crystals[i], crystals[i + 1], crystals[i + 2], crystals[i + 3], stroke)
+            i += 4
+        }
+    }
+
+    /** One deep claw gouge from (x0, y0) to (x1, y1), [w] wide in the middle. */
+    fun gouge(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, w: Float) {
+        // thin lit edge on the upper-left side, then the dark cut
+        val o = w * 0.75f
+        stroke.color = Color.argb(150, 255, 255, 255)
+        stroke.strokeWidth = 0.9f * dp
+        c.drawLine(x0 - o, y0 - o, x1 - o, y1 - o, stroke)
+        stroke.color = Color.argb(245, 14, 10, 12)
+        stroke.strokeWidth = w
+        c.drawLine(x0, y0, x1, y1, stroke)
+        stroke.color = Color.argb(150, 120, 30, 40)
+        stroke.strokeWidth = w * 0.35f
+        c.drawLine(x0, y0, x1, y1, stroke)
+    }
+
+    /** Meteor or rocket crater: dark pit, raised pale rim, charred halo. */
+    fun crater(c: Canvas, x: Float, y: Float, r: Float) {
+        scorch(c, x, y, r * 2.2f, 0.85f)
+        gradientPaint.shader = RadialGradient(
+            x, y, r,
+            intArrayOf(Color.argb(250, 8, 6, 6), Color.argb(240, 24, 18, 16), Color.argb(230, 70, 58, 52), Color.argb(0, 70, 58, 52)),
+            floatArrayOf(0f, 0.55f, 0.85f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        c.drawCircle(x, y, r, gradientPaint)
+        gradientPaint.shader = null
+        // lit rim on the top-left, shaded rim on the bottom-right
+        stroke.strokeWidth = r * 0.16f
+        stroke.color = Color.argb(150, 210, 200, 190)
+        c.drawArc(x - r * 0.8f, y - r * 0.8f, x + r * 0.8f, y + r * 0.8f, 160f, 140f, false, stroke)
+        stroke.color = Color.argb(160, 0, 0, 0)
+        c.drawArc(x - r * 0.8f, y - r * 0.8f, x + r * 0.8f, y + r * 0.8f, -20f, 140f, false, stroke)
+    }
+
+    private fun darker(color: Int, k: Float) = Color.argb(
+        Color.alpha(color), (Color.red(color) * k).toInt(), (Color.green(color) * k).toInt(), (Color.blue(color) * k).toInt(),
+    )
 }

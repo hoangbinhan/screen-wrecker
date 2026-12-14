@@ -9,6 +9,12 @@
     <string name="weapon_chainsaw">Cưa máy</string>
     <string name="weapon_termites">Mối</string>
     <string name="weapon_water_gun">Súng nước</string>
+    <string name="weapon_shotgun">Súng hoa cải</string>
+    <string name="weapon_rocket">Súng phóng tên lửa</string>
+    <string name="weapon_meteor">Thiên thạch</string>
+    <string name="weapon_claw">Móng vuốt quái vật</string>
+    <string name="weapon_freeze">Súng băng</string>
+    <string name="weapon_paint">Súng sơn</string>
     <string name="hint_tap">chạm</string>
     <string name="hint_hold">giữ &amp; kéo</string>
 
@@ -24,7 +30,7 @@
     <string name="main_running">Lớp đập đang bật. Ra màn hình chính để dùng.</string>
     <string name="main_how_title">Cách chơi</string>
     <string name="main_how_1">Bấm Bắt đầu. Bạn sẽ về màn hình chính với một lớp trong suốt phủ lên trên.</string>
-    <string name="main_how_2">Chọn vũ khí trên thanh, rồi chạm hoặc kéo để phá màn hình.</string>
+    <string name="main_how_2">Chọn vũ khí trên thanh (vuốt ngang để xem hết), rồi chạm hoặc kéo để phá màn hình.</string>
     <string name="main_how_3">Nút lấp lánh xoá sạch mọi thứ. Nút X đỏ (hoặc Dừng ở thông báo) tắt lớp đập. Màn hình thật không bị ảnh hưởng gì.</string>
     <string name="main_how_4">Nút con mắt ẩn lớp đập để bạn dùng điện thoại và mở màn hình khác. Chạm bong bóng tròn để hiện lại lớp đập.</string>
     <string name="main_weapons">Kho vũ khí</string>

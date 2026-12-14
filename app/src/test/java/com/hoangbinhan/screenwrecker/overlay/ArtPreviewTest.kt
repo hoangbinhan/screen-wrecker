@@ -70,15 +70,16 @@ class ArtPreviewTest {
     @Test
     fun heldTools() {
         val held = WeaponId.entries.filter { WeaponArt.isTool(it) }
-        val cellW = 480
-        val cellH = 220
+        val cellW = 500
+        val cellH = 260
         val bmp = Bitmap.createBitmap(cellW * 2, cellH * ((held.size + 1) / 2), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.rgb(200, 205, 215))
         held.forEachIndexed { i, w ->
-            val x = (i % 2) * cellW + cellW - 30f
-            val y = (i / 2) * cellH + cellH / 2f
-            WeaponArt.drawHeld(c, w, x, y, 0f, false, 1.9f, 1f)
+            // the hammer's face is its origin and the handle runs to the right; tools point right
+            val x = (i % 2) * cellW + if (w == WeaponId.HAMMER) 60f else cellW - 40f
+            val y = (i / 2) * cellH + cellH / 2f + if (w == WeaponId.HAMMER) 40f else 0f
+            WeaponArt.drawHeld(c, w, x, y, 0f, false, 1.9f, 1f, shadowLift = 14f)
         }
         save(bmp, "held.png")
     }
@@ -136,6 +137,80 @@ class ArtPreviewTest {
     }
 
     @Test
+    fun newWeaponsScene() {
+        val w = 900
+        val h = 600
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        wallpaper(c, w, h)
+        val dmg = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val dc = Canvas(dmg)
+        val rng = Random(11)
+        val painter = MarkPainter(dp)
+        // shotgun spread
+        for (k in 0 until 9) {
+            val a = rng.nextFloat() * 6.28f
+            val d = kotlin.math.sqrt(rng.nextFloat()) * 36f * dp
+            val x = 130f + kotlin.math.cos(a) * d
+            val y = 130f + kotlin.math.sin(a) * d
+            painter.bulletHole(dc, x, y, 3f * dp, CrackGenerator.generate(x, y, 14f * dp, rng, spokes = 4, withRings = false))
+        }
+        // meteor crater and rocket crater
+        painter.crack(dc, CrackGenerator.generate(450f, 150f, 170f * dp / 1.5f, rng, spokes = 11), 1.3f)
+        painter.crater(dc, 450f, 150f, 33f * dp)
+        painter.crack(dc, CrackGenerator.generate(760f, 140f, 100f * dp / 1.5f, rng, spokes = 9), 1.1f)
+        painter.crater(dc, 760f, 140f, 20f * dp)
+        // paint
+        val cols = EffectsRenderer.PAINT_COLORS
+        for (k in 0 until 6) {
+            val x = 90f + k * 32f
+            val y = 360f + (k % 2) * 16f
+            val col = cols[k % cols.size]
+            painter.paint(dc, Shapes.blob(x, y, 14f * dp, 14, 0.72f, 1.15f, rng), Color.argb(238, Color.red(col), Color.green(col), Color.blue(col)), floatArrayOf(x, y + 6f * dp, 30f * dp, 3.5f * dp))
+        }
+        // frost
+        for (k in 0 until 6) {
+            val x = 470f + k * 18f
+            val y = 380f + (k % 3) * 10f
+            val r = 26f * dp
+            val lines = FloatArray(16)
+            for (j in 0 until 4) {
+                val a = rng.nextFloat() * 6.28f
+                lines[j * 4] = x; lines[j * 4 + 1] = y
+                lines[j * 4 + 2] = x + kotlin.math.cos(a) * r * 0.7f; lines[j * 4 + 3] = y + kotlin.math.sin(a) * r * 0.7f
+            }
+            painter.frost(dc, x, y, r, 0.4f, lines)
+        }
+        // claw gouges
+        for (k in -1..1) {
+            val o = k * 13f * dp
+            painter.gouge(dc, 700f + o, 330f, 800f + o, 520f, (if (k == 0) 3.6f else 2.9f) * dp)
+        }
+        c.drawBitmap(dmg, 0f, 0f, null)
+
+        val fx = EffectsRenderer(dp)
+        fx.drawGlow(c, Glow(450f, 150f, 80f * dp, Color.rgb(255, 110, 30), 1500f).apply { ageMs = 200f })
+        fx.drawShockwave(c, Shockwave(130f, 130f, 46f * dp).apply { ageMs = 120f }, 450f)
+        val rocket = Flyer(0f, 600f, 340f, 260f, 400f, 0f).apply { ageMs = 250f }
+        fx.drawRocket(c, rocket, 0L)
+        val meteor = Flyer(900f, -200f, 600f, 300f, 600f, 200f).apply { ageMs = 400f }
+        fx.drawMeteor(c, meteor, 0L)
+        fx.drawFreezeBeam(c, 640f, 540f, 560f, 420f, 0L)
+        fx.drawPaintSpray(c, 300f, 560f, 230f, 440f, cols[0], 0L)
+        val ps = ParticleSystem(dp, 500)
+        for (k in 0 until 8) ps.spawn(PKind.ICE, 520f + k * 10f, 470f, 0f, 0f, 0.8f, 3f * dp, rot = k * 50f, variant = k % 2)
+        for (k in 0 until 8) ps.spawn(PKind.PAINT, 240f + k * 12f, 480f, 0f, 0f, 0.6f, 3f * dp, variant = k)
+        ps.spawn(PKind.SHELL, 230f, 200f, 0f, 0f, 2f, 5f * dp, rot = 30f, variant = 1)
+        ps.spawn(PKind.SHELL, 260f, 220f, 0f, 0f, 2f, 3.5f * dp, rot = -20f)
+        ps.spawn(PKind.FLASH, 130f, 130f, 0f, 0f, 0.5f, 30f * dp, rot = 20f)
+        ps.update(0.02f)
+        fx.drawParticles(c, ps.items)
+        WeaponArt.drawHeld(c, WeaponId.FREEZE, 640f, 540f, -120f, true, 0.66f * dp, 1f, shadowLift = 12f * dp)
+        WeaponArt.drawHeld(c, WeaponId.CLAW, 820f, 540f, -60f, false, 0.66f * dp, 1f, shadowLift = 12f * dp)
+        save(bmp, "scene2.png")
+    }
+
+    @Test
     fun barAndBubble() {
         // the weapon bar as it looks on a 412 dp wide phone
         val density = dp
@@ -148,5 +223,13 @@ class ArtPreviewTest {
         bar.layout(w, h, 0, 0, top = true)
         bar.draw(c)
         save(bmp, "bar.png")
+        // scrolled all the way to the last weapon
+        val bmp2 = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c2 = Canvas(bmp2)
+        wallpaper(c2, w, h)
+        bar.selected = WeaponId.entries.last()
+        bar.scrollToSelected()
+        bar.draw(c2)
+        save(bmp2, "bar2.png")
     }
 }

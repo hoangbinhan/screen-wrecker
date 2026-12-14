@@ -1,6 +1,7 @@
 package com.hoangbinhan.screenwrecker.overlay
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -100,7 +101,13 @@ object WeaponArt {
         WeaponId.WATER_GUN -> RectF(-180f, -58f, 4f, 58f)
         WeaponId.BOMB -> RectF(-50f, -66f, 50f, 50f)
         WeaponId.LIGHTNING -> RectF(-80f, -50f, 80f, 70f)
-        WeaponId.TERMITES -> RectF(-40f, -50f, 40f, 50f)
+        WeaponId.TERMITES -> RectF(-42f, -56f, 42f, 50f)
+        WeaponId.SHOTGUN -> RectF(-222f, -24f, 4f, 46f)
+        WeaponId.ROCKET -> RectF(-226f, -34f, 10f, 56f)
+        WeaponId.METEOR -> RectF(-46f, -64f, 66f, 46f)
+        WeaponId.CLAW -> RectF(-178f, -46f, 6f, 46f)
+        WeaponId.FREEZE -> RectF(-182f, -50f, 8f, 54f)
+        WeaponId.PAINT -> RectF(-180f, -60f, 8f, 54f)
     }
 
     private fun drawDesign(c: Canvas, w: WeaponId) {
@@ -114,6 +121,12 @@ object WeaponArt {
             WeaponId.BOMB -> bomb(c)
             WeaponId.LIGHTNING -> stormIcon(c)
             WeaponId.TERMITES -> termite(c)
+            WeaponId.SHOTGUN -> shotgun(c)
+            WeaponId.ROCKET -> rocketLauncher(c)
+            WeaponId.METEOR -> meteorIcon(c)
+            WeaponId.CLAW -> claw(c)
+            WeaponId.FREEZE -> freezeRay(c)
+            WeaponId.PAINT -> paintBlaster(c)
         }
     }
 
@@ -129,6 +142,10 @@ object WeaponArt {
         flat(c, rr(-28f, -10f, 28f, 0f, 3f), 0xFF33373E.toInt(), outline = true)
         flat(c, rr(-28f, -58f, 28f, -48f, 3f), 0xFF33373E.toInt(), outline = true)
         shine(c, -18f, -44f, -18f, -14f, 3f, 120)
+        shine(c, -22f, -4f, 22f, -4f, 1.5f, 90)
+        shine(c, -22f, -54f, 22f, -54f, 1.5f, 90)
+        // steel wedge in the head
+        flat(c, rr(10f, -40f, 18f, -18f, 2f), 0xFF8E96A1.toInt(), outline = true)
     }
 
     private fun machineGun(c: Canvas) {
@@ -310,71 +327,342 @@ object WeaponArt {
     }
 
     private fun termite(c: Canvas) {
-        val leg = 0xFF6E4C2C.toInt()
+        val leg = 0xFF4A2E18.toInt()
         val oldW = line.strokeWidth
+        // six jointed legs
         line.color = leg
         line.strokeWidth = 4f
         for (k in 0..2) {
-            val y = -6f + k * 10f
-            c.drawLine(0f, y, 28f, y - 10f + k * 10f, line)
-            c.drawLine(0f, y, -28f, y - 10f + k * 10f, line)
+            val y = -8f + k * 11f
+            val bend = -8f + k * 9f
+            for (sx in floatArrayOf(-1f, 1f)) {
+                c.drawLine(0f, y, sx * 20f, y + bend * 0.4f - 6f, line)
+                c.drawLine(sx * 20f, y + bend * 0.4f - 6f, sx * 32f, y + bend + 2f, line)
+            }
         }
+        // antennae with little knobs
         line.strokeWidth = 3f
-        c.drawLine(0f, -30f, 12f, -46f, line)
-        c.drawLine(0f, -30f, -12f, -46f, line)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            c.drawLine(sx * 4f, -32f, sx * 12f, -44f, line)
+            c.drawLine(sx * 12f, -44f, sx * 22f, -50f, line)
+        }
         line.color = OUTLINE
         line.strokeWidth = oldW
-        part(c, Path().apply { addOval(-15f, 0f, 15f, 44f, Path.Direction.CW) }, 0xFFF3E2C0.toInt(), 0xFFC8A878.toInt())
-        line.color = Color.argb(120, 120, 90, 50)
-        c.drawLine(-12f, 16f, 12f, 16f, line)
-        c.drawLine(-11f, 28f, 11f, 28f, line)
+        // abdomen: honey-coloured, striped, glossy
+        val abdomen = Path().apply { addOval(-16f, 0f, 16f, 46f, Path.Direction.CW) }
+        fill.shader = RadialGradient(-5f, 14f, 30f, 0xFFFFE6B0.toInt(), 0xFFC8893E.toInt(), Shader.TileMode.CLAMP)
+        c.drawPath(abdomen, fill)
+        fill.shader = null
+        line.color = Color.argb(140, 110, 66, 24)
+        line.strokeWidth = 2.5f
+        for (y in floatArrayOf(13f, 22f, 31f)) c.drawLine(-14f, y, 14f, y, line)
         line.color = OUTLINE
-        part(c, Path().apply { addOval(-11f, -16f, 11f, 6f, Path.Direction.CW) }, 0xFFE0C08C.toInt(), 0xFFB48A50.toInt())
-        part(c, Path().apply { addCircle(0f, -24f, 11f, Path.Direction.CW) }, 0xFFC26A32.toInt(), 0xFF7A3A16.toInt())
+        line.strokeWidth = oldW
+        c.drawPath(abdomen, line)
+        fill.color = Color.argb(150, 255, 255, 255)
+        c.drawOval(-10f, 6f, -3f, 18f, fill)
+        // thorax
+        part(c, Path().apply { addOval(-11f, -16f, 11f, 4f, Path.Direction.CW) }, 0xFFE7B573.toInt(), 0xFFA8692E.toInt())
+        // head with mandibles
+        fill.color = 0xFF3A1E0C.toInt()
+        c.drawPath(poly(-6f, -32f, -12f, -42f, -3f, -38f), fill)
+        c.drawPath(poly(6f, -32f, 12f, -42f, 3f, -38f), fill)
+        part(c, Path().apply { addCircle(0f, -25f, 11f, Path.Direction.CW) }, 0xFFD9772F.toInt(), 0xFF7E3A12.toInt())
         fill.color = Color.WHITE
-        c.drawCircle(-4f, -27f, 2.5f, fill)
-        c.drawCircle(4f, -27f, 2.5f, fill)
+        c.drawCircle(-4f, -27f, 3f, fill)
+        c.drawCircle(4f, -27f, 3f, fill)
+        fill.color = OUTLINE
+        c.drawCircle(-3.5f, -26.5f, 1.5f, fill)
+        c.drawCircle(4.5f, -26.5f, 1.5f, fill)
+        fill.color = Color.argb(120, 255, 255, 255)
+        c.drawCircle(-5f, -31f, 3f, fill)
+    }
+
+    private fun shotgun(c: Canvas) {
+        // wooden stock with a rubber butt pad
+        part(c, poly(-150f, -10f, -212f, -2f, -216f, 30f, -200f, 34f, -150f, 12f), 0xFFC8843F.toInt(), 0xFF7A4520.toInt())
+        flat(c, poly(-212f, -2f, -220f, 0f, -222f, 30f, -216f, 30f), 0xFF26282D.toInt(), outline = true)
+        shine(c, -200f, 4f, -158f, -2f, 2.5f, 90)
+        // grip and trigger guard
+        thick(c, Path().apply { moveTo(-138f, 12f); quadTo(-134f, 28f, -118f, 24f); lineTo(-112f, 12f) }, 0xFF3A3F47.toInt(), 3f)
+        flat(c, rr(-128f, 12f, -124f, 22f, 2f), OUTLINE)
+        // receiver
+        part(c, rr(-158f, -14f, -104f, 13f, 5f), 0xFF4A5059.toInt(), 0xFF1B1E23.toInt())
+        flat(c, rr(-150f, -6f, -120f, 0f, 2f), 0xFF22252A.toInt())
+        // magazine tube under the barrel
+        part(c, rr(-108f, 1f, -18f, 10f, 4f), 0xFF5A616B.toInt(), 0xFF22252A.toInt())
+        // barrel
+        part(c, rr(-108f, -11f, 0f, -1f, 3f), 0xFF9AA2AD.toInt(), 0xFF3F444C.toInt())
+        flat(c, rr(-6f, -12f, 0f, 0f, 2f), 0xFF33373E.toInt(), outline = true)
+        // brass bead sight
+        fill.color = 0xFFFFD166.toInt()
+        c.drawCircle(-10f, -14f, 3.5f, fill)
+        c.drawCircle(-10f, -14f, 3.5f, line)
+        // wooden pump with grip grooves
+        part(c, rr(-86f, -3f, -40f, 16f, 6f), 0xFFD08A45.toInt(), 0xFF83491F.toInt())
+        line.color = Color.argb(130, 70, 36, 12)
+        for (k in 0..5) {
+            val x = -80f + k * 7f
+            c.drawLine(x, 1f, x, 12f, line)
+        }
+        line.color = OUTLINE
+        shine(c, -100f, -8f, -8f, -8f, 2f, 150)
+        shine(c, -152f, -9f, -110f, -9f)
+    }
+
+    private fun rocketLauncher(c: Canvas) {
+        // grips under the tube
+        part(c, poly(-120f, 14f, -104f, 14f, -98f, 50f, -115f, 53f), 0xFF3A3F47.toInt(), 0xFF16181C.toInt())
+        part(c, poly(-70f, 14f, -56f, 14f, -54f, 40f, -68f, 42f), 0xFF3A3F47.toInt(), 0xFF16181C.toInt())
+        flat(c, rr(-128f, 14f, -124f, 26f, 2f), OUTLINE)
+        // olive tube, flared at the back
+        part(c, poly(-224f, -22f, -200f, -16f, -200f, 16f, -224f, 22f), 0xFF7E8C4A.toInt(), 0xFF3E4722.toInt())
+        part(c, rr(-206f, -16f, -16f, 16f, 6f), 0xFF8C9A52.toInt(), 0xFF46502A.toInt())
+        // front lip
+        part(c, rr(-22f, -19f, -10f, 19f, 3f), 0xFF5D6834.toInt(), 0xFF2E3518.toInt())
+        // yellow and black warning band
+        flat(c, rr(-170f, -16f, -146f, 16f, 1f), 0xFFFFC93C.toInt())
+        fill.color = OUTLINE
+        for (k in 0..2) c.drawPath(poly(-170f + k * 9f, 16f, -164f + k * 9f, 16f, -158f + k * 9f, -16f, -164f + k * 9f, -16f), fill)
+        c.drawRect(-170f, -16f, -146f, 16f, line)
+        // sight box
+        part(c, rr(-120f, -32f, -86f, -16f, 3f), 0xFF3A3F47.toInt(), 0xFF16181C.toInt())
+        fill.color = 0xFF7FE7FF.toInt()
+        c.drawCircle(-92f, -24f, 4f, fill)
+        // red warhead peeking out of the front
+        part(c, poly(-12f, -12f, 8f, 0f, -12f, 12f), 0xFFFF5A4A.toInt(), 0xFFB3241A.toInt())
+        shine(c, -196f, -10f, -30f, -10f, 3f, 110)
+    }
+
+    /** The flying rocket: nose at the origin pointing +x. */
+    private fun missile(c: Canvas) {
+        // fins
+        part(c, poly(-62f, -6f, -78f, -18f, -84f, -18f, -76f, -6f), 0xFFFF5A4A.toInt(), 0xFFB3241A.toInt())
+        part(c, poly(-62f, 6f, -78f, 18f, -84f, 18f, -76f, 6f), 0xFFFF5A4A.toInt(), 0xFFB3241A.toInt())
+        // body
+        part(c, rr(-80f, -8f, -18f, 8f, 4f), 0xFFF4F5F7.toInt(), 0xFF9AA2AD.toInt())
+        flat(c, rr(-50f, -8f, -42f, 8f, 1f), 0xFFFFC93C.toInt(), outline = true)
+        // nose cone
+        part(c, Path().apply { moveTo(-20f, -8f); quadTo(-4f, -8f, 2f, 0f); quadTo(-4f, 8f, -20f, 8f); close() }, 0xFFFF5A4A.toInt(), 0xFFB3241A.toInt())
+        shine(c, -74f, -4f, -24f, -4f, 2f, 170)
+    }
+
+    private fun rock(c: Canvas) {
+        val p = poly(-30f, -6f, -20f, -26f, 2f, -32f, 24f, -22f, 32f, 0f, 24f, 24f, 0f, 32f, -22f, 24f, -32f, 10f)
+        fill.shader = RadialGradient(-10f, -12f, 46f, 0xFF8E7A6A.toInt(), 0xFF2F241E.toInt(), Shader.TileMode.CLAMP)
+        c.drawPath(p, fill)
+        fill.shader = null
+        // glowing cracks
+        val oldW = line.strokeWidth
+        line.strokeWidth = 3f
+        line.color = 0xFFFF8A1E.toInt()
+        c.drawLine(-14f, 4f, 2f, 10f, line)
+        c.drawLine(2f, 10f, 12f, 22f, line)
+        c.drawLine(2f, 10f, 18f, 2f, line)
+        line.color = OUTLINE
+        line.strokeWidth = oldW
+        // craters
+        fill.color = Color.argb(110, 0, 0, 0)
+        c.drawCircle(-12f, -14f, 6f, fill)
+        c.drawCircle(14f, -10f, 4f, fill)
+        c.drawCircle(-14f, 16f, 4f, fill)
+        fill.color = Color.argb(70, 255, 255, 255)
+        c.drawCircle(-14f, -16f, 3f, fill)
+        c.drawPath(p, line)
+    }
+
+    private fun meteorIcon(c: Canvas) {
+        // fire tail streaming up and to the right
+        val tail = Path().apply {
+            moveTo(-24f, -18f)
+            quadTo(20f, -60f, 64f, -62f)
+            quadTo(40f, -30f, 30f, 20f)
+            quadTo(10f, 4f, -24f, -18f)
+            close()
+        }
+        fill.shader = LinearGradient(64f, -62f, -10f, 0f, 0x00FFD23F, 0xFFFF5A1F.toInt(), Shader.TileMode.CLAMP)
+        c.drawPath(tail, fill)
+        val inner = Path().apply {
+            moveTo(-10f, -10f)
+            quadTo(20f, -40f, 46f, -46f)
+            quadTo(28f, -20f, 22f, 10f)
+            close()
+        }
+        fill.shader = LinearGradient(46f, -46f, 0f, 0f, 0x00FFFFFF, 0xFFFFE680.toInt(), Shader.TileMode.CLAMP)
+        c.drawPath(inner, fill)
+        fill.shader = null
+        c.save()
+        c.translate(-6f, 10f)
+        rock(c)
+        c.restore()
+    }
+
+    private fun claw(c: Canvas) {
+        // furry forearm
+        val fur = 0xFF7B4FD6.toInt()
+        val furDark = 0xFF3F2380.toInt()
+        part(c, rr(-176f, -24f, -86f, 24f, 18f), fur, furDark)
+        fill.color = Color.argb(70, 255, 255, 255)
+        for (k in 0..4) c.drawPath(poly(-160f + k * 16f, -24f, -154f + k * 16f, -32f, -148f + k * 16f, -24f), fill)
+        // paw
+        val paw = Path().apply {
+            addCircle(-70f, 0f, 34f, Path.Direction.CW)
+            addCircle(-40f, -24f, 13f, Path.Direction.CW)
+            addCircle(-34f, 0f, 13f, Path.Direction.CW)
+            addCircle(-40f, 24f, 13f, Path.Direction.CW)
+        }
+        part(c, paw, 0xFF9A72EE.toInt(), furDark)
+        // pink pads
+        fill.color = 0xFFFF8FB8.toInt()
+        c.drawOval(-86f, -14f, -58f, 14f, fill)
+        c.drawCircle(-42f, -24f, 6f, fill)
+        c.drawCircle(-36f, 0f, 6f, fill)
+        c.drawCircle(-42f, 24f, 6f, fill)
+        // ivory claws, middle tip at the origin
+        for ((dy, len) in listOf(-24f to 32f, 0f to 34f, 24f to 32f)) {
+            val tipX = -6f + (if (dy == 0f) 6f else 0f)
+            val tipY = dy * 1.25f
+            val bx = tipX - len
+            val cl = Path().apply {
+                moveTo(bx, dy - 7f)
+                quadTo(tipX - 6f, dy - 6f, tipX, tipY)
+                quadTo(tipX - 10f, dy + 3f, bx, dy + 7f)
+                close()
+            }
+            part(c, cl, 0xFFFFFBEA.toInt(), 0xFFCDBF96.toInt())
+        }
+    }
+
+    private fun freezeRay(c: Canvas) {
+        // grip
+        part(c, poly(-130f, 12f, -112f, 12f, -106f, 50f, -123f, 52f), 0xFF2F6BB5.toInt(), 0xFF173A6B.toInt())
+        flat(c, rr(-138f, 12f, -134f, 24f, 2f), OUTLINE)
+        // body
+        part(c, rr(-178f, -18f, -70f, 14f, 12f), 0xFFE9F6FF.toInt(), 0xFF8DB6D6.toInt())
+        flat(c, rr(-168f, -4f, -80f, 1f, 2f), 0xFF5BC8FF.toInt())
+        // glass tank with ice-blue liquid and a snowflake
+        val tank = Path().apply { addCircle(-128f, -28f, 18f, Path.Direction.CW) }
+        fill.shader = RadialGradient(-134f, -34f, 22f, 0xFFE6FBFF.toInt(), 0xFF2AA8F2.toInt(), Shader.TileMode.CLAMP)
+        c.drawPath(tank, fill)
+        fill.shader = null
+        c.drawPath(tank, line)
+        val oldW = line.strokeWidth
+        line.color = Color.WHITE
+        line.strokeWidth = 2.5f
+        for (k in 0..2) {
+            val a = Math.toRadians(k * 60.0)
+            val dx = (10 * Math.cos(a)).toFloat()
+            val dy = (10 * Math.sin(a)).toFloat()
+            c.drawLine(-128f - dx, -28f - dy, -128f + dx, -28f + dy, line)
+        }
+        line.color = OUTLINE
+        line.strokeWidth = oldW
+        // coil rings around the emitter
+        part(c, rr(-74f, -7f, -14f, 7f, 3f), 0xFFBFD6E6.toInt(), 0xFF5D7A90.toInt())
+        for (x in floatArrayOf(-62f, -46f, -30f)) part(c, rr(x, -15f, x + 8f, 15f, 3f), 0xFF7FE0FF.toInt(), 0xFF1C7FB8.toInt())
+        // emitter dish
+        part(c, poly(-16f, -8f, 4f, -18f, 4f, 18f, -16f, 8f), 0xFFDDF3FF.toInt(), 0xFF7AA6C4.toInt())
+        fill.shader = RadialGradient(2f, 0f, 10f, 0xFFFFFFFF.toInt(), 0x002AA8F2, Shader.TileMode.CLAMP)
+        c.drawCircle(2f, 0f, 10f, fill)
+        fill.shader = null
+        shine(c, -168f, -12f, -78f, -12f, 3f, 170)
+    }
+
+    private fun paintBlaster(c: Canvas) {
+        // grip and trigger
+        part(c, poly(-136f, 12f, -116f, 12f, -110f, 50f, -128f, 52f), 0xFF2D2F36.toInt(), 0xFF101114.toInt())
+        flat(c, rr(-144f, 12f, -140f, 24f, 2f), OUTLINE)
+        // body
+        part(c, rr(-176f, -18f, -64f, 14f, 13f), 0xFFFF5FA2.toInt(), 0xFFC21E66.toInt())
+        // paint can on top with three colours inside
+        val can = rr(-150f, -56f, -96f, -18f, 7f)
+        fill.color = 0xFFF0F1F4.toInt()
+        c.drawPath(can, fill)
+        fill.color = 0xFF2EC4FF.toInt(); c.drawRect(-148f, -30f, -98f, -20f, fill)
+        fill.color = 0xFFFFD23F.toInt(); c.drawRect(-148f, -40f, -98f, -30f, fill)
+        fill.color = 0xFF57D96A.toInt(); c.drawRect(-148f, -46f, -98f, -40f, fill)
+        c.drawPath(can, line)
+        flat(c, rr(-154f, -60f, -92f, -52f, 3f), 0xFF8E96A1.toInt(), outline = true)
+        shine(c, -144f, -50f, -144f, -24f, 3f, 150)
+        // drip on the body
+        fill.color = 0xFF2EC4FF.toInt()
+        c.drawPath(Path().apply { moveTo(-110f, -18f); quadTo(-108f, -6f, -104f, -2f); quadTo(-100f, -6f, -98f, -18f); close() }, fill)
+        // barrel and wide nozzle
+        part(c, rr(-68f, -8f, -22f, 8f, 4f), 0xFF8E96A1.toInt(), 0xFF3F444C.toInt())
+        part(c, poly(-24f, -9f, 6f, -16f, 6f, 16f, -24f, 9f), 0xFFFFD23F.toInt(), 0xFFC88A00.toInt())
+        shine(c, -168f, -12f, -72f, -12f, 3f, 150)
     }
 
     // ---- bitmaps ------------------------------------------------------------------------------
 
-    /** A rendered picture and where the design origin sits inside it. */
-    class Sprite(val bitmap: Bitmap, val originX: Float, val originY: Float)
+    /** A rendered picture and where the design origin sits inside it, plus its soft shadow. */
+    class Sprite(val bitmap: Bitmap, val originX: Float, val originY: Float) {
+        /** Blurred alpha copy of [bitmap]; drawn at (shadowDx, shadowDy) relative to [bitmap]. */
+        var shadow: Bitmap? = null
+        var shadowDx = 0f
+        var shadowDy = 0f
+    }
 
     private val heldCache = HashMap<Long, Sprite>()
     private val iconCache = HashMap<Long, Bitmap>()
+    private val extraCache = HashMap<Long, Sprite>()
     private var cloudCache: Sprite? = null
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        color = Color.argb(95, 0, 0, 0)
+    }
 
-    /** Pictures that are tools held in the hand (not bombs, clouds or bugs). */
-    fun isTool(w: WeaponId): Boolean = w != WeaponId.BOMB && w != WeaponId.LIGHTNING && w != WeaponId.TERMITES
+    /** Pictures that are tools held in the hand (not bombs, clouds, rocks or bugs). */
+    fun isTool(w: WeaponId): Boolean =
+        w != WeaponId.BOMB && w != WeaponId.LIGHTNING && w != WeaponId.TERMITES && w != WeaponId.METEOR
 
     /** Length in design units used to size held pictures. */
     fun designLength(w: WeaponId): Float = bounds(w).width()
 
+    private fun withShadow(s: Sprite, blurPx: Float): Sprite {
+        if (blurPx < 0.5f) return s
+        val p = Paint().apply { maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL) }
+        val off = IntArray(2)
+        s.shadow = s.bitmap.extractAlpha(p, off)
+        s.shadowDx = off[0].toFloat()
+        s.shadowDy = off[1].toFloat()
+        return s
+    }
+
+    private fun render(b: RectF, scale: Float, draw: (Canvas) -> Unit): Sprite {
+        val bw = ceil(b.width() * scale).toInt().coerceAtLeast(1)
+        val bh = ceil(b.height() * scale).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.scale(scale, scale)
+        c.translate(-b.left, -b.top)
+        draw(c)
+        return withShadow(Sprite(bmp, -b.left * scale, -b.top * scale), max(1f, 5f * scale))
+    }
+
     /** The held picture at [scale] px per design unit. */
     fun held(w: WeaponId, scale: Float): Sprite {
         val key = (w.ordinal.toLong() shl 32) or (scale * 1000f).toLong()
-        return heldCache.getOrPut(key) {
-            val b = bounds(w)
-            val bw = ceil(b.width() * scale).toInt().coerceAtLeast(1)
-            val bh = ceil(b.height() * scale).toInt().coerceAtLeast(1)
-            val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp)
-            c.scale(scale, scale)
-            c.translate(-b.left, -b.top)
-            drawDesign(c, w)
-            Sprite(bmp, -b.left * scale, -b.top * scale)
-        }
+        return heldCache.getOrPut(key) { render(bounds(w), scale) { drawDesign(it, w) } }
     }
 
-    /**
-     * Draws a held picture with its design origin at (x, y), rotated by [degrees]. [mirror] flips it
-     * across its long axis so the grip stays below the barrel when it points left.
-     */
-    fun drawHeld(c: Canvas, w: WeaponId, x: Float, y: Float, degrees: Float, mirror: Boolean, scale: Float, alpha: Float) {
+    private fun drawSprite(
+        c: Canvas, s: Sprite, x: Float, y: Float, degrees: Float, mirror: Boolean, alpha: Float,
+        shadowLift: Float,
+    ) {
         if (alpha <= 0f) return
-        val s = held(w, scale)
-        blit.alpha = (alpha.coerceIn(0f, 1f) * 255).toInt()
+        val a = alpha.coerceIn(0f, 1f)
+        val sh = s.shadow
+        if (sh != null && shadowLift > 0f) {
+            // Light from the top left: the shadow falls down and to the right on the screen.
+            shadowPaint.alpha = (95 * a).toInt()
+            c.save()
+            c.translate(x + shadowLift * 0.6f, y + shadowLift)
+            c.rotate(degrees)
+            if (mirror) c.scale(1f, -1f)
+            c.drawBitmap(sh, -s.originX + s.shadowDx, -s.originY + s.shadowDy, shadowPaint)
+            c.restore()
+        }
+        blit.alpha = (a * 255).toInt()
         c.save()
         c.translate(x, y)
         c.rotate(degrees)
@@ -384,7 +672,39 @@ object WeaponArt {
         blit.alpha = 255
     }
 
-    /** A square icon of [sizePx], tools shown diagonally. */
+    /**
+     * Draws a held picture with its design origin at (x, y), rotated by [degrees]. [mirror] flips it
+     * across its long axis so the grip stays below the barrel when it points left. [shadowLift] is
+     * how far (px) the soft shadow falls below the picture; 0 for none.
+     */
+    fun drawHeld(
+        c: Canvas, w: WeaponId, x: Float, y: Float, degrees: Float, mirror: Boolean, scale: Float, alpha: Float,
+        shadowLift: Float = 0f,
+    ) = drawSprite(c, held(w, scale), x, y, degrees, mirror, alpha, shadowLift)
+
+    private fun extra(id: Int, scale: Float, b: RectF, draw: (Canvas) -> Unit): Sprite {
+        val key = (id.toLong() shl 32) or (scale * 1000f).toLong()
+        return extraCache.getOrPut(key) { render(b, scale, draw) }
+    }
+
+    /** A flying rocket, nose at (x, y), pointing along [degrees]. [lengthPx] is its full length. */
+    fun drawMissile(c: Canvas, x: Float, y: Float, degrees: Float, lengthPx: Float, shadowLift: Float) {
+        val b = RectF(-88f, -22f, 6f, 22f)
+        val scale = lengthPx / 86f
+        drawSprite(c, extra(1, quant(scale), b) { missile(it) }, x, y, degrees, false, 1f, shadowLift)
+    }
+
+    /** A falling meteor rock centred at (x, y), [sizePx] across, spun by [degrees]. */
+    fun drawRock(c: Canvas, x: Float, y: Float, degrees: Float, sizePx: Float, shadowLift: Float) {
+        val b = RectF(-36f, -36f, 36f, 36f)
+        val scale = sizePx / 66f
+        drawSprite(c, extra(2, quant(scale), b) { rock(it) }, x, y, degrees, false, 1f, shadowLift)
+    }
+
+    /** Rounds a scale so cached sprites are reused instead of re-rendered every size. */
+    private fun quant(s: Float) = (s * 20f).toInt().coerceAtLeast(1) / 20f
+
+    /** A square icon of [sizePx] with a soft drop shadow, tools shown diagonally. */
     fun drawIcon(c: Canvas, w: WeaponId, cx: Float, cy: Float, sizePx: Float) {
         val px = sizePx.toInt().coerceAtLeast(8)
         val bmp = iconCache.getOrPut((w.ordinal.toLong() shl 32) or px.toLong()) { renderIcon(w, px) }
@@ -392,24 +712,35 @@ object WeaponArt {
     }
 
     private fun renderIcon(w: WeaponId, px: Int): Bitmap {
-        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
+        val art = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val c = Canvas(art)
         val b = bounds(w)
         // Tools point up-right; the hammer's handle points down-left with the head on top.
         val angle = when (w) {
             WeaponId.HAMMER -> 140f
-            WeaponId.BOMB, WeaponId.LIGHTNING, WeaponId.TERMITES -> 0f
+            WeaponId.BOMB, WeaponId.LIGHTNING, WeaponId.TERMITES, WeaponId.METEOR -> 0f
             else -> -35f
         }
         val rb = RectF(b)
         Matrix().apply { postRotate(angle) }.mapRect(rb)
-        val k = px * 0.94f / max(rb.width(), rb.height())
-        c.translate(px / 2f, px / 2f)
+        val k = px * 0.86f / max(rb.width(), rb.height())
+        c.translate(px * 0.48f, px * 0.47f)
         c.scale(k, k)
         c.rotate(angle)
         c.translate(-b.centerX(), -b.centerY())
         drawDesign(c, w)
-        return bmp
+        // Compose: blurred shadow offset down-right, then the picture.
+        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val oc = Canvas(out)
+        val blur = max(1f, px * 0.035f)
+        val off = IntArray(2)
+        val shadow = art.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) }, off)
+        val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(110, 0, 0, 0) }
+        oc.drawBitmap(shadow, off[0] + px * 0.03f, off[1] + px * 0.045f, sp)
+        oc.drawBitmap(art, 0f, 0f, null)
+        shadow.recycle()
+        art.recycle()
+        return out
     }
 
     /** Storm cloud for lightning, [widthPx] wide, centred at (cx, cy). */
