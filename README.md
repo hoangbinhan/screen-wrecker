@@ -10,8 +10,8 @@ notification) and everything disappears. Your real screen is never touched.
 | Weapon | How to use | What happens |
 | --- | --- | --- |
 | Sledgehammer | tap | Spider-web crack, dent, flying glass |
-| Machine gun | hold and drag | Bullet holes at about 12 per second, muzzle flash, bouncing shells |
-| Shotgun | tap | Nine pellet holes in a spread, a big muzzle blast, then a pump and a red shell |
+| Gatling gun | hold and drag | Barrels spin up, bullet holes at about 12 per second, muzzle flash, shells bounce silently |
+| Shotgun | tap | Nine pellet holes in a spread, a big muzzle blast, then a pump and a red shell (no shell clink) |
 | Flamethrower | hold and drag | Flames and smoke, scorch trail |
 | Bomb | tap (up to 5) | Dropped from above, bounces with a thud, burns its fuse, then a big blast that sets off nearby bombs |
 | Rocket launcher | tap (up to 6 in the air) | A rocket with a smoke trail flies in from a bottom corner and blows a crater where you tapped |

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: The owner tested v4 and asked (Vietnamese, translated):
 1. Replace the machine gun picture with a gatling gun.
