@@ -1488,7 +1488,7 @@ class SmashView(
         particles.clear()
     }
 
-    private companion object {
+    internal companion object {
         const val CLEAN_MS = 420f
         const val LASER_COOL_MS = 1300f
         const val SHOCK_MS = 450f
