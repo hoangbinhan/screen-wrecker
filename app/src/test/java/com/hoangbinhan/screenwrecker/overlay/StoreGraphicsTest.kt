@@ -266,7 +266,7 @@ class StoreGraphicsTest {
     }
 
     /** A made-up home screen: wallpaper, status bar, clock, app grid, dock. [d] = px per dp. */
-    private fun homeScreen(c: Canvas, w: Int, h: Int, d: Float, lang: String, wall: IntArray) {
+    private fun homeScreen(c: Canvas, w: Int, h: Int, d: Float, lang: String, wall: IntArray, clockWidget: Boolean = true) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), wall[0], wall[1], Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
@@ -290,12 +290,21 @@ class StoreGraphicsTest {
         c.drawRoundRect(sx - 20f * d, 17f * d, sx - 6f * d, 25f * d, 1.5f * d, 1.5f * d, p)
         for (j in 0 until 4) c.drawRect(sx - 50f * d + j * 5f * d, 27f * d - (j + 1) * 3f * d, sx - 47f * d + j * 5f * d, 27f * d, p)
         // clock widget, below where the weapon bar sits
+        if (clockWidget) drawClock(c, w, d, lang)
+        appGrid(c, w, h, d, lang)
+    }
+
+    private fun drawClock(c: Canvas, w: Int, d: Float, lang: String) {
         val clock = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 68f * d; textAlign = Paint.Align.CENTER; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) }
         clock.setShadowLayer(6f * d, 0f, 2f * d, Color.argb(60, 0, 0, 0))
         c.drawText("9:41", w / 2f, 238f * d, clock)
         clock.textSize = 16f * d
         clock.typeface = bold
         c.drawText(if (lang == "vi") "Thứ Hai, 14 tháng 12" else "Monday, December 14", w / 2f, 266f * d, clock)
+    }
+
+    private fun appGrid(c: Canvas, w: Int, h: Int, d: Float, lang: String) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
         // app grid
         val names = appNames.getValue(lang)
         val cols = 4
@@ -346,6 +355,8 @@ class StoreGraphicsTest {
         val dc = Canvas(dmg)
         val painter = MarkPainter(d)
         val fx = EffectsRenderer(d)
+        /** Bugs drawn a bit larger so they read on a store poster. */
+        val fxBig = EffectsRenderer(d * 1.45f)
         val ps = ParticleSystem(d, 800)
     }
 
@@ -363,7 +374,7 @@ class StoreGraphicsTest {
         return floatArrayOf(x - cos(a).toFloat() * standoffDp * d, y - sin(a).toFloat() * standoffDp * d)
     }
 
-    private fun held(s: Screen, w: WeaponId, x: Float, y: Float, deg: Float, big: Float = 1.15f) {
+    private fun held(s: Screen, w: WeaponId, x: Float, y: Float, deg: Float, big: Float = 1.5f) {
         val t = tip(x, y, deg, SmashView.standoff(w) * big, s.d)
         WeaponArt.drawHeld(s.c, w, t[0], t[1], deg, deg < -90f, SmashView.HELD_SCALE * s.d * big, 1f, shadowLift = 12f * s.d)
         if (w == WeaponId.MACHINE_GUN) WeaponArt.drawGatlingSpin(s.c, t[0], t[1], deg, deg < -90f, SmashView.HELD_SCALE * s.d * big, 0.3f, 1f)
@@ -376,11 +387,11 @@ class StoreGraphicsTest {
         val rng = Random(21)
         val hx = s.w * 0.46f
         val hy = s.h * 0.52f
-        s.painter.crack(s.dc, CrackGenerator.generate(hx, hy, 190f * d, rng, spokes = 12), 1.4f)
-        s.painter.dent(s.dc, hx, hy, 16f * d)
-        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.22f, s.h * 0.78f, 110f * d, rng), 1.1f)
+        s.painter.crack(s.dc, CrackGenerator.generate(hx, hy, 200f * d, rng, spokes = 13), 2.2f)
+        s.painter.dent(s.dc, hx, hy, 22f * d)
+        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.22f, s.h * 0.78f, 120f * d, rng), 1.8f)
         s.painter.dent(s.dc, s.w * 0.22f, s.h * 0.78f, 11f * d)
-        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.8f, s.h * 0.34f, 90f * d, rng), 1f)
+        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.8f, s.h * 0.34f, 100f * d, rng), 1.7f)
         s.painter.dent(s.dc, s.w * 0.8f, s.h * 0.34f, 9f * d)
         s.c.drawBitmap(s.dmg, 0f, 0f, null)
         s.fx.drawShockwave(s.c, Shockwave(hx, hy, 70f * d).apply { ageMs = 90f }, 450f)
@@ -398,7 +409,7 @@ class StoreGraphicsTest {
         s.ps.update(0.016f)
         s.fx.drawParticles(s.c, s.ps.items)
         // the hammer just after the blow, handle to the right
-        val scale = 0.55f * d * 1.35f
+        val scale = 0.55f * d * 1.9f
         s.c.save()
         s.c.translate(hx, hy)
         s.c.rotate(8f, 200f * scale, -27f * scale)
@@ -417,32 +428,34 @@ class StoreGraphicsTest {
             val y = s.h * (0.40f + 0.16f * sin(t * 3.4f)) + rng.nextFloat() * 22f * d
             s.painter.bulletHole(s.dc, x, y, rng.nextFloat() * 1.2f * d + 4f * d, CrackGenerator.generate(x, y, (14f + rng.nextFloat() * 14f) * d, rng, spokes = 4 + rng.nextInt(3), withRings = false))
         }
-        // flamethrower burn, laser slag, chainsaw cut, claw gouges
-        s.painter.scorch(s.dc, s.w * 0.24f, s.h * 0.75f, 70f * d, 0.95f)
-        s.painter.splat(s.dc, Shapes.splat(s.w * 0.24f, s.h * 0.75f, 12f * d, rng), burnt = true)
-        s.painter.slag(s.dc, s.w * 0.55f, s.h * 0.66f, s.w * 0.86f, s.h * 0.6f, 3.8f * d)
-        s.painter.sawCut(s.dc, Shapes.sawCut(s.w * 0.12f, s.h * 0.58f, s.w * 0.42f, s.h * 0.63f, 5f * d, 4.5f * d, rng), 4.4f * d)
-        for (k in -1..1) s.painter.gouge(s.dc, s.w * 0.62f + k * 14f * d, s.h * 0.74f, s.w * 0.78f + k * 14f * d, s.h * 0.88f, (if (k == 0) 3.8f else 3f) * d)
+        // flamethrower burn, laser slag, a rocket crater
+        s.painter.scorch(s.dc, s.w * 0.24f, s.h * 0.76f, 80f * d, 1f)
+        s.painter.splat(s.dc, Shapes.splat(s.w * 0.24f, s.h * 0.76f, 14f * d, rng), burnt = true)
+        s.painter.slag(s.dc, s.w * 0.12f, s.h * 0.62f, s.w * 0.4f, s.h * 0.57f, 4.2f * d)
+        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.72f, s.h * 0.8f, 120f * d, rng, spokes = 10), 1.8f)
+        s.painter.crater(s.dc, s.w * 0.72f, s.h * 0.8f, 24f * d)
         s.c.drawBitmap(s.dmg, 0f, 0f, null)
-        s.fx.drawBeam(s.c, s.w * 0.95f, s.h * 0.66f, s.w * 0.86f, s.h * 0.6f, 0L)
-        for (k in 0 until 14) {
-            val a = k / 14f * 6.28f
-            s.ps.spawn(PKind.FLAME, s.w * 0.24f + cos(a) * 26f * d, s.h * 0.74f + sin(a) * 18f * d, 0f, 0f, 0.6f, 20f * d)
+        s.fx.drawGlow(s.c, Glow(s.w * 0.72f, s.h * 0.8f, 64f * d, Color.rgb(255, 120, 30), 1500f).apply { ageMs = 120f })
+        s.fx.drawBeam(s.c, s.w * 0.02f, s.h * 0.64f, s.w * 0.4f, s.h * 0.57f, 0L)
+        for (k in 0 until 18) {
+            val a = k / 18f * 6.28f
+            s.ps.spawn(PKind.FLAME, s.w * 0.24f + cos(a) * 30f * d, s.h * 0.75f + sin(a) * 22f * d, 0f, 0f, 0.6f, 24f * d)
         }
-        // gatling firing at the end of the sweep
-        val fxp = s.w * 0.78f
-        val fyp = s.h * 0.44f
+        for (k in 0 until 10) s.ps.spawn(PKind.SPARK, s.w * 0.4f, s.h * 0.57f, (k - 5) * 60f * d, -200f * d, 0.4f, 2.2f * d)
+        // the gatling firing at the end of the sweep
+        val fxp = s.w * 0.7f
+        val fyp = s.h * 0.42f
         for (k in 0 until 6) {
-            s.ps.spawn(PKind.SHELL, fxp + (24f + k * 14f) * d, fyp + (110f + k * 26f) * d, 0f, 0f, 2f, 3.6f * d, rot = k * 55f)
+            s.ps.spawn(PKind.SHELL, fxp - (30f + k * 16f) * d, fyp + (120f + k * 24f) * d, 0f, 0f, 2f, 3.6f * d, rot = k * 55f)
         }
         s.ps.spawn(PKind.FLASH, fxp, fyp, 0f, 0f, 0.3f, 32f * d, rot = 30f)
         s.ps.update(0.016f)
         s.fx.drawParticles(s.c, s.ps.items)
-        val t = tip(fxp, fyp, -120f, SmashView.standoff(WeaponId.MACHINE_GUN) * 1.15f, d)
+        val t = tip(fxp, fyp, -60f, SmashView.standoff(WeaponId.MACHINE_GUN) * 1.5f, d)
         s.ps.items.clear()
-        s.ps.spawn(PKind.FLASH, t[0], t[1], 0f, 0f, 0.3f, 22f * d, rot = 10f)
+        s.ps.spawn(PKind.FLASH, t[0], t[1], 0f, 0f, 0.3f, 26f * d, rot = 10f)
         s.ps.update(0.001f)
-        held(s, WeaponId.MACHINE_GUN, fxp, fyp, -120f)
+        held(s, WeaponId.MACHINE_GUN, fxp, fyp, -60f)
         s.fx.drawParticles(s.c, s.ps.items)
         bar(s, lang, WeaponId.MACHINE_GUN)
     }
@@ -464,7 +477,7 @@ class StoreGraphicsTest {
             val r = sqrt(rng.nextFloat()) * 85f * d
             val x = s.w * cc[0] + cos(a) * r
             val y = s.h * cc[1] + sin(a) * r * 0.8f
-            s.fx.drawTermite(s.c, Termite(x, y, a + 3.14f + rng.nextFloat() - 0.5f, 0f, 1000f).apply { phase = rng.nextFloat() * 6f })
+            s.fxBig.drawTermite(s.c, Termite(x, y, a + 3.14f + rng.nextFloat() - 0.5f, 0f, 1000f).apply { phase = rng.nextFloat() * 6f })
         }
         bar(s, lang, WeaponId.TERMITES)
     }
@@ -477,12 +490,12 @@ class StoreGraphicsTest {
         val bolt = LightningGenerator.generate(s.w * 0.62f, s.h * 0.30f, bx, by, rng)
         s.painter.boltStreak(s.dc, bolt.main)
         s.painter.scorch(s.dc, bx, by, 40f * d, 0.85f)
-        s.painter.crack(s.dc, CrackGenerator.generate(bx, by, 90f * d, rng), 1.1f)
+        s.painter.crack(s.dc, CrackGenerator.generate(bx, by, 100f * d, rng), 1.8f)
         val mx = s.w * 0.28f
         val my = s.h * 0.48f
-        s.painter.crack(s.dc, CrackGenerator.generate(mx, my, 150f * d, rng, spokes = 11), 1.3f)
+        s.painter.crack(s.dc, CrackGenerator.generate(mx, my, 160f * d, rng, spokes = 11), 2f)
         s.painter.crater(s.dc, mx, my, 30f * d)
-        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.36f, s.h * 0.83f, 100f * d, rng, spokes = 9), 1.1f)
+        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.36f, s.h * 0.83f, 110f * d, rng, spokes = 9), 1.8f)
         s.painter.crater(s.dc, s.w * 0.36f, s.h * 0.83f, 18f * d)
         s.c.drawBitmap(s.dmg, 0f, 0f, null)
         s.fx.drawGlow(s.c, Glow(mx, my, 70f * d, Color.rgb(255, 110, 30), 1500f).apply { ageMs = 150f })
@@ -513,7 +526,7 @@ class StoreGraphicsTest {
         val d = s.d
         val rng = Random(31)
         // damage everywhere first
-        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.3f, s.h * 0.5f, 160f * d, rng, spokes = 11), 1.3f)
+        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.3f, s.h * 0.5f, 170f * d, rng, spokes = 11), 2f)
         s.painter.dent(s.dc, s.w * 0.3f, s.h * 0.5f, 14f * d)
         s.painter.scorch(s.dc, s.w * 0.25f, s.h * 0.78f, 60f * d, 0.9f)
         for (k in 0 until 10) {
@@ -593,7 +606,7 @@ class StoreGraphicsTest {
                 // the app screen inside a phone
                 val d = 1.75f
                 val s = Screen((412 * d).toInt(), (892 * d).toInt(), d)
-                homeScreen(s.c, s.w, s.h, d, lang, walls[i])
+                homeScreen(s.c, s.w, s.h, d, lang, walls[i], clockWidget = i != 3)
                 when (i) {
                     0 -> sceneHammer(s, lang)
                     1 -> sceneArsenal(s, lang)
@@ -605,11 +618,11 @@ class StoreGraphicsTest {
                 phone(c, s.bmp, (W - pw) / 2f, 410f, pw)
                 // a few weapons burst out of the frame around the phone
                 val pops = when (i) {
-                    0 -> listOf(WeaponId.HAMMER to floatArrayOf(110f, 600f, 150f), WeaponId.BOMB to floatArrayOf(985f, 1450f, 130f))
-                    1 -> listOf(WeaponId.FLAMETHROWER to floatArrayOf(108f, 640f, 150f), WeaponId.CHAINSAW to floatArrayOf(975f, 860f, 150f), WeaponId.LASER to floatArrayOf(105f, 1380f, 140f), WeaponId.ROCKET to floatArrayOf(980f, 1560f, 150f))
-                    2 -> listOf(WeaponId.TERMITES to floatArrayOf(105f, 700f, 140f), WeaponId.TERMITES to floatArrayOf(985f, 1300f, 120f))
-                    3 -> listOf(WeaponId.METEOR to floatArrayOf(985f, 600f, 150f), WeaponId.BOMB to floatArrayOf(100f, 1420f, 140f))
-                    else -> listOf(WeaponId.WATER_GUN to floatArrayOf(985f, 640f, 150f))
+                    0 -> listOf(WeaponId.BOMB to floatArrayOf(975f, 1560f, 250f))
+                    1 -> listOf(WeaponId.FLAMETHROWER to floatArrayOf(115f, 1000f, 260f), WeaponId.CHAINSAW to floatArrayOf(975f, 1620f, 270f))
+                    2 -> listOf(WeaponId.TERMITES to floatArrayOf(110f, 980f, 220f), WeaponId.TERMITES to floatArrayOf(985f, 1580f, 190f))
+                    3 -> listOf(WeaponId.METEOR to floatArrayOf(960f, 520f, 250f), WeaponId.BOMB to floatArrayOf(110f, 1600f, 230f))
+                    else -> emptyList()
                 }
                 for ((w, v) in pops) WeaponArt.drawIcon(c, w, v[0], v[1], v[2])
                 saveJpg(bmp, "phone-$lang-${i + 1}.jpg")
@@ -633,7 +646,7 @@ class StoreGraphicsTest {
             sceneHammer(s, lang)
             phone(c, s.bmp, 650f, 40f, 260f, deg = 12f)
             WeaponArt.drawIcon(c, WeaponId.BOMB, 935f, 410f, 120f)
-            WeaponArt.drawIcon(c, WeaponId.MACHINE_GUN, 600f, 410f, 120f)
+            WeaponArt.drawIcon(c, WeaponId.MACHINE_GUN, 590f, 110f, 130f)
             WeaponArt.drawIcon(c, WeaponId.TERMITES, 960f, 90f, 90f)
             // icon and title on the left
             val icon = launcherIcon(170, mask = true)

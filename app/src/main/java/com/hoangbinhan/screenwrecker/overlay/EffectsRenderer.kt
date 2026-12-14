@@ -263,6 +263,8 @@ class EffectsRenderer(private val dp: Float) {
     fun drawPaintball(c: Canvas, x: Float, y: Float, radius: Float, color: Int) {
         fill.color = Color.argb(60, 0, 0, 0)
         c.drawCircle(x + radius * 0.5f, y + radius * 0.9f, radius, fill)
+        // the shadow left the paint half transparent; the ball itself must be solid
+        fill.alpha = 255
         fill.shader = RadialGradient(
             x - radius * 0.35f, y - radius * 0.35f, radius * 1.4f,
             intArrayOf(Color.WHITE, color, darker(color)), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP,

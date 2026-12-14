@@ -55,7 +55,7 @@ object WeaponArt {
     /** Fills [p] with a top-to-bottom gradient and outlines it. */
     private fun part(c: Canvas, p: Path, top: Int, bottom: Int, outline: Boolean = true) {
         p.computeBounds(tmpR, true)
-        fill.shader = LinearGradient(0f, tmpR.top, 0f, tmpR.bottom, top, bottom, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(0f, tmpR.top, 0f, tmpR.bottom, top, bottom, Shader.TileMode.CLAMP)
         c.drawPath(p, fill)
         fill.shader = null
         if (outline) c.drawPath(p, line)
@@ -256,7 +256,7 @@ object WeaponArt {
         // nozzle cone
         part(c, poly(-22f, -8f, 0f, -12f, 0f, 12f, -22f, 8f), 0xFF6B717A.toInt(), 0xFF2F3237.toInt())
         // pilot light
-        fill.shader = RadialGradient(3f, 13f, 7f, 0xFFBFE9FF.toInt(), 0x002E7BFF, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(3f, 13f, 7f, 0xFFBFE9FF.toInt(), 0x002E7BFF, Shader.TileMode.CLAMP)
         c.drawCircle(3f, 13f, 7f, fill)
         fill.shader = null
         shine(c, -156f, -10f, -104f, -10f)
@@ -277,7 +277,7 @@ object WeaponArt {
         flat(c, rr(-48f, -9f, -44f, 9f, 1f), 0xFF2EE6F0.toInt())
         flat(c, rr(-32f, -8f, -28f, 8f, 1f), 0xFF2EE6F0.toInt())
         // lens
-        fill.shader = RadialGradient(-4f, 0f, 9f, 0xFFFFFFFF.toInt(), 0xFF22D3EE.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(-4f, 0f, 9f, 0xFFFFFFFF.toInt(), 0xFF22D3EE.toInt(), Shader.TileMode.CLAMP)
         c.drawCircle(-4f, 0f, 7f, fill)
         fill.shader = null
         c.drawCircle(-4f, 0f, 7f, line)
@@ -329,7 +329,7 @@ object WeaponArt {
         val tank = rr(-150f, -50f, -80f, -16f, 11f)
         fill.color = Color.argb(150, 190, 230, 255)
         c.drawPath(tank, fill)
-        fill.shader = LinearGradient(0f, -36f, 0f, -18f, 0xFF4FC3F7.toInt(), 0xFF0D6EFD.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(0f, -36f, 0f, -18f, 0xFF4FC3F7.toInt(), 0xFF0D6EFD.toInt(), Shader.TileMode.CLAMP)
         c.drawRoundRect(-146f, -36f, -84f, -19f, 7f, 7f, fill)
         fill.shader = null
         c.drawPath(tank, line)
@@ -346,7 +346,7 @@ object WeaponArt {
 
     /** The bomb without its fuse cord: ball, highlight and cap (spec 005 dropped bomb). */
     private fun bombBody(c: Canvas) {
-        fill.shader = RadialGradient(-14f, 0f, 46f, 0xFF4A4A58.toInt(), 0xFF0B0B0F.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(-14f, 0f, 46f, 0xFF4A4A58.toInt(), 0xFF0B0B0F.toInt(), Shader.TileMode.CLAMP)
         c.drawCircle(0f, 12f, 34f, fill)
         fill.shader = null
         c.drawCircle(0f, 12f, 34f, line)
@@ -356,7 +356,7 @@ object WeaponArt {
     }
 
     private fun spark(c: Canvas, x: Float, y: Float, r: Float) {
-        fill.shader = RadialGradient(x, y, r * 1.6f, 0xFFFFF3B0.toInt(), 0x00FF9A00, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(x, y, r * 1.6f, 0xFFFFF3B0.toInt(), 0x00FF9A00, Shader.TileMode.CLAMP)
         c.drawCircle(x, y, r * 1.6f, fill)
         fill.shader = null
         fill.color = 0xFFFFE066.toInt()
@@ -373,7 +373,7 @@ object WeaponArt {
         p.addCircle(54f, 6f, 20f, Path.Direction.CW)
         p.addRoundRect(-72f, 0f, 72f, 26f, 13f, 13f, Path.Direction.CW)
         p.op(Path().apply { addRect(-200f, -200f, 200f, 200f, Path.Direction.CW) }, Path.Op.INTERSECT)
-        fill.shader = LinearGradient(0f, -48f, 0f, 26f, Color.argb(alphaTop, 110, 116, 132), 0xFF262931.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(0f, -48f, 0f, 26f, Color.argb(alphaTop, 110, 116, 132), 0xFF262931.toInt(), Shader.TileMode.CLAMP)
         c.drawPath(p, fill)
         fill.shader = null
         c.drawPath(p, line)
@@ -417,7 +417,7 @@ object WeaponArt {
         line.strokeWidth = oldW
         // abdomen: honey-coloured, striped, glossy
         val abdomen = Path().apply { addOval(-16f, 0f, 16f, 46f, Path.Direction.CW) }
-        fill.shader = RadialGradient(-5f, 14f, 30f, 0xFFFFE6B0.toInt(), 0xFFC8893E.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(-5f, 14f, 30f, 0xFFFFE6B0.toInt(), 0xFFC8893E.toInt(), Shader.TileMode.CLAMP)
         c.drawPath(abdomen, fill)
         fill.shader = null
         line.color = Color.argb(140, 110, 66, 24)
@@ -516,7 +516,7 @@ object WeaponArt {
 
     private fun rock(c: Canvas) {
         val p = poly(-30f, -6f, -20f, -26f, 2f, -32f, 24f, -22f, 32f, 0f, 24f, 24f, 0f, 32f, -22f, 24f, -32f, 10f)
-        fill.shader = RadialGradient(-10f, -12f, 46f, 0xFF8E7A6A.toInt(), 0xFF2F241E.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(-10f, -12f, 46f, 0xFF8E7A6A.toInt(), 0xFF2F241E.toInt(), Shader.TileMode.CLAMP)
         c.drawPath(p, fill)
         fill.shader = null
         // glowing cracks
@@ -547,7 +547,7 @@ object WeaponArt {
             quadTo(10f, 4f, -24f, -18f)
             close()
         }
-        fill.shader = LinearGradient(64f, -62f, -10f, 0f, 0x00FFD23F, 0xFFFF5A1F.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(64f, -62f, -10f, 0f, 0x00FFD23F, 0xFFFF5A1F.toInt(), Shader.TileMode.CLAMP)
         c.drawPath(tail, fill)
         val inner = Path().apply {
             moveTo(-10f, -10f)
@@ -555,7 +555,7 @@ object WeaponArt {
             quadTo(28f, -20f, 22f, 10f)
             close()
         }
-        fill.shader = LinearGradient(46f, -46f, 0f, 0f, 0x00FFFFFF, 0xFFFFE680.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(46f, -46f, 0f, 0f, 0x00FFFFFF, 0xFFFFE680.toInt(), Shader.TileMode.CLAMP)
         c.drawPath(inner, fill)
         fill.shader = null
         c.save()
@@ -632,7 +632,7 @@ object WeaponArt {
         flat(c, rr(-168f, -4f, -80f, 1f, 2f), 0xFF5BC8FF.toInt())
         // glass tank with ice-blue liquid and a snowflake
         val tank = Path().apply { addCircle(-128f, -28f, 18f, Path.Direction.CW) }
-        fill.shader = RadialGradient(-134f, -34f, 22f, 0xFFE6FBFF.toInt(), 0xFF2AA8F2.toInt(), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(-134f, -34f, 22f, 0xFFE6FBFF.toInt(), 0xFF2AA8F2.toInt(), Shader.TileMode.CLAMP)
         c.drawPath(tank, fill)
         fill.shader = null
         c.drawPath(tank, line)
@@ -652,7 +652,7 @@ object WeaponArt {
         for (x in floatArrayOf(-62f, -46f, -30f)) part(c, rr(x, -15f, x + 8f, 15f, 3f), 0xFF7FE0FF.toInt(), 0xFF1C7FB8.toInt())
         // emitter dish
         part(c, poly(-16f, -8f, 4f, -18f, 4f, 18f, -16f, 8f), 0xFFDDF3FF.toInt(), 0xFF7AA6C4.toInt())
-        fill.shader = RadialGradient(2f, 0f, 10f, 0xFFFFFFFF.toInt(), 0x002AA8F2, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(2f, 0f, 10f, 0xFFFFFFFF.toInt(), 0x002AA8F2, Shader.TileMode.CLAMP)
         c.drawCircle(2f, 0f, 10f, fill)
         fill.shader = null
         shine(c, -168f, -12f, -78f, -12f, 3f, 170)
