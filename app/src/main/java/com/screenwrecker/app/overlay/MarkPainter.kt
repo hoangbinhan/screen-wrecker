@@ -375,8 +375,9 @@ class MarkPainter(private val dp: Float) {
         val ox = r * 0.1f
         val oy = r * 0.14f
         var i = 0
+        val k0 = rng.range(0.52f, 0.62f)
         while (i + 1 < outline.size) {
-            val k = rng.range(0.5f, 0.68f)
+            val k = k0 + rng.range(-0.025f, 0.025f)
             inner[i] = x + ox + (outline[i] - x) * k
             inner[i + 1] = y + oy + (outline[i + 1] - y) * k
             i += 2

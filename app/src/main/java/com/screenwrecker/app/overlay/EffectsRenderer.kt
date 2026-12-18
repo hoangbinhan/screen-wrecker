@@ -81,6 +81,9 @@ class EffectsRenderer(private val dp: Float) {
         strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
+    private val outerFlames = Path()
+    private val midFlames = Path()
+    private val coreFlames = Path()
 
     /** Flame colour by age: white-hot → yellow → orange → red → smoke. */
     private val flamePalette = IntArray(16) { i ->
@@ -108,30 +111,54 @@ class EffectsRenderer(private val dp: Float) {
     // ---- spec 007: spreading fire, acid, black hole -------------------------------------------
 
     /**
-     * Spreading fire (FR-004): embers glow dull red where cells burnt out; each burning cell is a
-     * flickering stack of soft glows, yellow-white at the base of hot cells, orange at the edge.
-     * Flame tongues and smoke are particles spawned by the view.
+     * Spreading fire (FR-004): embers glow dull red where cells burnt out. Every burning cell adds
+     * a flickering, swaying flame tongue (a teardrop pointed up) to three merged layers, red-orange
+     * outside, yellow inside, a pale core at the hottest cells, so a patch of cells reads as one
+     * living fire and not as separate dots. A soft orange glow sits underneath. Extra tongues and
+     * smoke are particles spawned by the view.
      */
     fun drawFire(c: Canvas, field: FireField, nowMs: Long) {
         val cell = field.cell
         field.forEachEmber { x, y, glow ->
             sprite(c, x, y, cell * 0.95f, EMBER, glow * 0.55f)
         }
+        if (field.burningCells == 0) return
         val t = (nowMs % 100000L) / 1000f
+        outerFlames.rewind()
+        midFlames.rewind()
+        coreFlames.rewind()
         field.forEachBurning { x, y, heat, strength ->
             if (strength <= 0.02f) return@forEachBurning
-            val f1 = sin(t * 13f + x * 0.09f + y * 0.05f)
-            val f2 = sin(t * 21f + x * 0.05f - y * 0.11f)
-            val flick = 0.85f + 0.15f * f1
-            sprite(c, x, y, cell * (1.3f + 0.7f * strength), GLOW_ORANGE, 0.32f * strength)
-            sprite(
-                c, x + f2 * cell * 0.12f, y - cell * 0.25f * strength, cell * (0.75f + 0.55f * strength) * flick,
-                if (heat > 0.6f) FLAME_YELLOW else FLAME_ORANGE, 0.75f * strength,
-            )
-            if (heat > 0.45f) {
-                sprite(c, x + f1 * cell * 0.08f, y - cell * 0.1f, cell * 0.45f * strength * flick, FLAME_CORE, 0.8f * strength * heat)
-            }
+            sprite(c, x, y - cell * 0.4f, cell * (1.4f + 0.8f * strength), GLOW_ORANGE, 0.22f * strength)
+            val ph = x * 0.071f + y * 0.043f
+            val flick = 0.78f + 0.14f * sin(t * 11f + ph) + 0.08f * sin(t * 27f + ph * 1.7f)
+            val sway = sin(t * 6.5f + ph * 1.3f) * cell * 0.35f
+            val w = cell * (0.9f + 0.5f * strength)
+            val h = cell * (1.2f + 2.2f * strength * (0.6f + 0.4f * heat)) * flick
+            val base = y + cell * 0.35f
+            tongue(outerFlames, x, base, w, h, sway)
+            if (strength > 0.2f) tongue(midFlames, x + sway * 0.15f, base, w * 0.66f, h * 0.68f, sway * 0.7f)
+            if (heat > 0.45f && strength > 0.35f) tongue(coreFlames, x + sway * 0.1f, base, w * 0.38f, h * 0.36f, sway * 0.4f)
         }
+        fill.shader = null
+        fill.color = Color.argb(200, 238, 74, 22)
+        c.drawPath(outerFlames, fill)
+        fill.color = Color.argb(215, 255, 156, 38)
+        c.drawPath(midFlames, fill)
+        fill.color = Color.argb(225, 255, 236, 150)
+        c.drawPath(coreFlames, fill)
+        fill.alpha = 255
+    }
+
+    /** Adds one flame tongue: round at the base [base], a curved point [h] above, bent by [sway]. */
+    private fun tongue(p: Path, x: Float, base: Float, w: Float, h: Float, sway: Float) {
+        val hw = w / 2f
+        val top = base - h
+        p.moveTo(x - hw, base)
+        p.cubicTo(x - hw * 1.05f, base - h * 0.42f, x + sway * 0.5f - hw * 0.35f, base - h * 0.72f, x + sway, top)
+        p.cubicTo(x + sway * 0.5f + hw * 0.35f, base - h * 0.72f, x + hw * 1.05f, base - h * 0.42f, x + hw, base)
+        p.quadTo(x, base + hw * 0.8f, x - hw, base)
+        p.close()
     }
 
     /** A glowing green drop running down, with a short wet tail above it. */

@@ -495,11 +495,6 @@ class StoreGraphicsTest {
         // the flamethrower still firing into the fire
         val hx = s.w * 0.4f
         val hy = s.h * 0.76f
-        for (k in 0 until 10) {
-            s.ps.spawn(PKind.FLAME, hx - k * 5f * d, hy + k * 3f * d, 0f, 0f, 0.4f, (10f + k) * d)
-        }
-        s.ps.update(0.02f)
-        s.fx.drawParticles(s.c, s.ps.items)
         held(s, WeaponId.FLAMETHROWER, hx, hy, -150f)
         bar(s, lang, WeaponId.FLAMETHROWER)
     }
