@@ -133,8 +133,8 @@ class EffectsRenderer(private val dp: Float) {
             val ph = x * 0.071f + y * 0.043f
             val flick = 0.78f + 0.14f * sin(t * 11f + ph) + 0.08f * sin(t * 27f + ph * 1.7f)
             val sway = sin(t * 6.5f + ph * 1.3f) * cell * 0.35f
-            val w = cell * (0.9f + 0.5f * strength)
-            val h = cell * (1.2f + 2.2f * strength * (0.6f + 0.4f * heat)) * flick
+            val w = cell * (1.15f + 0.55f * strength)
+            val h = cell * (1.5f + 2.6f * strength * (0.6f + 0.4f * heat)) * flick
             val base = y + cell * 0.35f
             tongue(outerFlames, x, base, w, h, sway)
             if (strength > 0.2f) tongue(midFlames, x + sway * 0.15f, base, w * 0.66f, h * 0.68f, sway * 0.7f)
