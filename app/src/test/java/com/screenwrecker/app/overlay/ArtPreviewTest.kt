@@ -304,6 +304,19 @@ class ArtPreviewTest {
         fire.ignite(180f, 430f, 20f * dp, 1f, rng, null)
         for (k in 0 until 40) fire.step(50f, rng, null)
         fx.drawFire(c, fire, 0L)
+        // the flame tongues the view spawns while the fire burns
+        val ps = ParticleSystem(dp, 600)
+        repeat(5) {
+            repeat(30) {
+                val i = fire.randomBurning(rng)
+                if (i >= 0 && fire.strengthOf(i) > 0.15f) {
+                    val s = fire.strengthOf(i)
+                    ps.spawn(PKind.FLAME, fire.cx(i), fire.cy(i), 0f, -rng.nextFloat() * 70f * dp - 50f * dp, 0.3f + rng.nextFloat() * 0.25f, (8f + rng.nextFloat() * 6f) * dp * (0.6f + 0.6f * s))
+                }
+            }
+            ps.update(0.08f)
+        }
+        fx.drawParticles(c, ps.items)
         fx.drawAcidDrop(c, AcidDrop(785f, 200f, 200f, 40f, 5f * dp, 2f))
         val v = Vortex(720f, 460f)
         v.strength = 0.8f

@@ -72,20 +72,24 @@ object Shapes {
      * sharp spikes, never a circle. [r] is the typical radius.
      */
     fun jaggedHole(cx: Float, cy: Float, r: Float, rng: Random): FloatArray {
-        val pts = 15 + rng.nextInt(6)
+        // Many small broken edges around a roughly round, slightly squashed opening, like real
+        // glass hit from the front: a few short shard spikes and shallow notches, no big lobes.
+        val pts = 26 + rng.nextInt(9)
         val out = FloatArray(pts * 2)
         val rot = rng.nextFloat() * Geo.TAU
-        // a slightly squashed, tilted base so the hole is not round
-        val sx = rng.range(0.85f, 1.15f)
+        val sx = rng.range(0.9f, 1.1f)
         val sy = 2f - sx
+        // a gentle low-frequency wobble so the outline is not a perfect oval
+        val w1 = rng.range(0.04f, 0.09f)
+        val p1 = rng.nextFloat() * Geo.TAU
         for (i in 0 until pts) {
-            val a = rot + (i + rng.range(-0.35f, 0.35f)) * Geo.TAU / pts
+            val a = rot + (i + rng.range(-0.25f, 0.25f)) * Geo.TAU / pts
             val f = when {
-                rng.chance(0.18f) -> rng.range(1.15f, 1.4f) // shard spike
-                rng.chance(0.15f) -> rng.range(0.5f, 0.65f) // notch
-                i % 2 == 0 -> rng.range(0.85f, 1.05f)
-                else -> rng.range(0.7f, 0.9f)
-            }
+                rng.chance(0.12f) -> rng.range(1.1f, 1.24f) // shard spike
+                rng.chance(0.12f) -> rng.range(0.76f, 0.86f) // notch
+                i % 2 == 0 -> rng.range(0.95f, 1.04f)
+                else -> rng.range(0.86f, 0.95f)
+            } + w1 * sin(a * 2f + p1)
             out[i * 2] = cx + cos(a) * r * f * sx
             out[i * 2 + 1] = cy + sin(a) * r * f * sy
         }
