@@ -12,21 +12,25 @@ notification) and everything disappears. Your real screen is never touched.
 | Sledgehammer | tap | Spider-web crack, dent, flying glass |
 | Gatling gun | hold and drag | Barrels spin up, bullet holes at about 12 per second, muzzle flash, shells bounce silently |
 | Shotgun | tap | Nine pellet holes in a spread, a big muzzle blast, then a pump and a red shell (no shell clink) |
-| Flamethrower | hold and drag | Flames and smoke, scorch trail |
+| Flamethrower | hold and drag | Sets the glass on fire: the fire spreads slowly across the screen, crackles, leaves scorch and dies out by itself. Water and the freeze ray put it out |
 | Bomb | tap (up to 5) | Dropped from above, bounces with a thud, burns its fuse, then a big blast that sets off nearby bombs |
-| Rocket launcher | tap (up to 6 in the air) | A rocket with a smoke trail flies in from a bottom corner and blows a crater where you tapped |
+| Rocket launcher | tap (up to 6 in the air) | A rocket with a smoke trail flies in from a bottom corner and blows a jagged hole with cracks where you tapped; small fires start around it |
 | Lightning | tap | A dark storm cloud gathers with a rumble, then a moment later drops a bolt: white flash, burn mark |
-| Meteor | tap (up to 4 falling) | A flaming rock falls from the sky and leaves a big glowing crater |
+| Meteor | tap (up to 4 falling) | A flaming rock falls from the sky, punches a jagged glowing hole and starts fires |
 | Laser | hold and drag | A glowing melt line that cools down to a dark groove |
 | Chainsaw | hold and drag | Ragged cut with sparks; the motor revs while you move |
-| Monster claw | hold and drag | Three deep scratches follow your finger, with a growl |
+| Cat paw | hold and drag | A furry tabby paw with toe beans; four claw scratches follow your finger |
+| Monster | tap (up to 3) | A green monster pops up, snaps its jaws and bites a toothy hole out of the screen |
 | Freeze ray | hold and drag | Frost and ice crystals spread over the glass; freezes bombs, cools laser lines, shatters termites |
-| Paint blaster | tap or hold | Fires paintballs that fly to your finger and splat with drips; the colour changes on every press |
+| Paint blaster | tap or hold | Fires paintballs that fly to your finger and splat with drips; every shot is a new random colour |
+| Acid | hold and drag | Green drops drip and run down the glass, eating a trail and fizzing |
+| Black hole | hold and drag | A swirling hole that pulls in termites, birds and bombs; let go and it collapses with a burst |
 | Termites | tap, hold for more | A swarm of 10 (up to 120 in all) that keeps chewing holes until you kill it: tap a termite, or hit it with any weapon; hold the finger down to keep hatching more |
+| Flock of birds | tap (up to 12) | Birds fly in, hunt termites and eat them, peck the glass and leave droppings; any loud weapon scares them away |
 | Water gun | hold and drag | Washes any damage away where you spray (paint and frost too), cools laser lines, defuses bombs, drowns termites |
 
 Every weapon is drawn in colour on the bar and in your hand: the hammer swings down, the guns and
-tools point at your finger while you hold, and flip sides only when they reach the edge of the screen. Swipe the weapon row sideways to see all 15. Every
+tools point at your finger while you hold, and flip sides only when they reach the edge of the screen. Swipe the weapon row sideways to see all 19. Every
 weapon kills termites. Nothing shakes the layer: big hits use flashes, shockwave rings and
 vibration instead, so the effects stay on the glass.
 

@@ -10,15 +10,19 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import com.screenwrecker.app.core.sim.AcidDrop
 import com.screenwrecker.app.core.sim.Drop
+import com.screenwrecker.app.core.sim.FireField
 import com.screenwrecker.app.core.sim.PKind
 import com.screenwrecker.app.core.sim.Particle
 import com.screenwrecker.app.core.sim.Termite
+import com.screenwrecker.app.core.sim.Vortex
+import com.screenwrecker.app.core.sim.VortexPhysics
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Live (animated) things that are not baked: particles, bombs, termites, bolts, glows. */
-class Bomb(val x: Float, val y: Float, var fuseMs: Float, val totalMs: Float, dropHeightPx: Float = 0f) {
+class Bomb(var x: Float, var y: Float, var fuseMs: Float, val totalMs: Float, dropHeightPx: Float = 0f) {
     var nextTickMs = fuseMs
 
     /** Spec 005: the bomb is dropped and bounces before it rests at (x, y). */
@@ -101,6 +105,86 @@ class EffectsRenderer(private val dp: Float) {
         c.drawBitmap(soft, null, dst, spritePaint)
     }
 
+    // ---- spec 007: spreading fire, acid, black hole -------------------------------------------
+
+    /**
+     * Spreading fire (FR-004): embers glow dull red where cells burnt out; each burning cell is a
+     * flickering stack of soft glows, yellow-white at the base of hot cells, orange at the edge.
+     * Flame tongues and smoke are particles spawned by the view.
+     */
+    fun drawFire(c: Canvas, field: FireField, nowMs: Long) {
+        val cell = field.cell
+        field.forEachEmber { x, y, glow ->
+            sprite(c, x, y, cell * 0.95f, EMBER, glow * 0.55f)
+        }
+        val t = (nowMs % 100000L) / 1000f
+        field.forEachBurning { x, y, heat, strength ->
+            if (strength <= 0.02f) return@forEachBurning
+            val f1 = sin(t * 13f + x * 0.09f + y * 0.05f)
+            val f2 = sin(t * 21f + x * 0.05f - y * 0.11f)
+            val flick = 0.85f + 0.15f * f1
+            sprite(c, x, y, cell * (1.3f + 0.7f * strength), GLOW_ORANGE, 0.32f * strength)
+            sprite(
+                c, x + f2 * cell * 0.12f, y - cell * 0.25f * strength, cell * (0.75f + 0.55f * strength) * flick,
+                if (heat > 0.6f) FLAME_YELLOW else FLAME_ORANGE, 0.75f * strength,
+            )
+            if (heat > 0.45f) {
+                sprite(c, x + f1 * cell * 0.08f, y - cell * 0.1f, cell * 0.45f * strength * flick, FLAME_CORE, 0.8f * strength * heat)
+            }
+        }
+    }
+
+    /** A glowing green drop running down, with a short wet tail above it. */
+    fun drawAcidDrop(c: Canvas, d: AcidDrop) {
+        val s = d.size * (0.55f + 0.45f * d.strength)
+        sprite(c, d.x, d.y, s * 3.2f, ACID_GLOW, 0.45f * d.strength + 0.1f)
+        path.rewind()
+        path.moveTo(d.x - s, d.y)
+        path.quadTo(d.x - s * 0.5f, d.y - s * 2.4f, d.x, d.y - s * 3f)
+        path.quadTo(d.x + s * 0.5f, d.y - s * 2.4f, d.x + s, d.y)
+        path.arcTo(d.x - s, d.y - s, d.x + s, d.y + s, 0f, 180f, false)
+        path.close()
+        fill.shader = null
+        fill.color = 0xFF7BEA3C.toInt()
+        c.drawPath(path, fill)
+        fill.color = 0xFFC8FF8A.toInt()
+        c.drawCircle(d.x - s * 0.35f, d.y - s * 0.3f, s * 0.35f, fill)
+    }
+
+    /**
+     * The black hole: a purple and orange whirl turning around a black core with a thin bright
+     * rim. It grows with [Vortex.strength].
+     */
+    fun drawVortex(c: Canvas, v: Vortex) {
+        val h = VortexPhysics.horizon(v, dp)
+        sprite(c, v.x, v.y, h * 4.2f, VOID_PURPLE, 0.35f + 0.25f * v.strength)
+        sprite(c, v.x, v.y, h * 2.2f, GLOW_ORANGE, 0.25f + 0.2f * v.strength)
+        val turn = v.spin * 360f
+        for (k in 0..6) {
+            val r = h * (1.12f + k * 0.3f)
+            val col = lerp(0xFFFFC46B.toInt(), 0xFF9B4DFF.toInt(), k / 6f)
+            stroke.color = col
+            stroke.alpha = (230 - k * 26).coerceAtLeast(40)
+            stroke.strokeWidth = (3.6f - k * 0.35f) * dp
+            dst.set(v.x - r, v.y - r, v.x + r, v.y + r)
+            val start = turn * (1.9f - k * 0.18f) + k * 53f
+            c.drawArc(dst, start, 130f - k * 8f, false, stroke)
+            c.drawArc(dst, start + 180f, 90f - k * 6f, false, stroke)
+        }
+        fill.alpha = 255
+        fill.shader = RadialGradient(
+            v.x, v.y, h * 1.25f,
+            intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT), floatArrayOf(0f, 0.78f, 1f), Shader.TileMode.CLAMP,
+        )
+        c.drawCircle(v.x, v.y, h * 1.25f, fill)
+        fill.shader = null
+        stroke.color = 0xFFFFE9B0.toInt()
+        stroke.alpha = 200
+        stroke.strokeWidth = 1.6f * dp
+        c.drawCircle(v.x, v.y, h * 1.02f, stroke)
+        stroke.alpha = 255
+    }
+
     // ---- particles ---------------------------------------------------------------------------
 
     fun drawParticles(c: Canvas, items: List<Particle>) {
@@ -145,8 +229,34 @@ class EffectsRenderer(private val dp: Float) {
                     sprite(c, p.x, p.y, p.size * 1.6f, Color.rgb(90, 180, 255), (1f - t) * 0.55f)
                     sprite(c, p.x, p.y, p.size * 0.6f, Color.rgb(225, 245, 255), (1f - t) * 0.9f)
                 }
+                PKind.FEATHER -> drawFeather(c, p, t)
+                PKind.BUBBLE -> {
+                    stroke.color = Color.rgb(190, 255, 80)
+                    stroke.alpha = ((1f - t) * 220).toInt()
+                    stroke.strokeWidth = 0.9f * dp
+                    c.drawCircle(p.x, p.y, p.size * (0.6f + t * 0.6f), stroke)
+                    sprite(c, p.x, p.y, p.size * 1.5f, Color.rgb(160, 255, 60), (1f - t) * 0.35f)
+                }
+                PKind.STEAM -> sprite(c, p.x, p.y, p.size * (1f + t * 2.4f), Color.rgb(235, 238, 242), (1f - t) * 0.5f)
             }
         }
+    }
+
+    /** Spec 007: a small soft feather drifting and rocking as it falls. */
+    private fun drawFeather(c: Canvas, p: Particle, t: Float) {
+        val a = ((1f - t * t) * 255).toInt()
+        val len = p.size
+        c.save()
+        c.translate(p.x, p.y)
+        c.rotate(p.rot + sin(p.life * 6f) * 35f)
+        fill.color = if (p.variant == 0) Color.rgb(150, 110, 72) else Color.rgb(236, 222, 200)
+        fill.alpha = a
+        c.drawOval(-len, -len * 0.32f, len, len * 0.32f, fill)
+        stroke.color = Color.rgb(90, 64, 40)
+        stroke.alpha = a
+        stroke.strokeWidth = 0.7f * dp
+        c.drawLine(-len * 1.2f, 0f, len * 0.9f, 0f, stroke)
+        c.restore()
     }
 
     private fun drawShell(c: Canvas, p: Particle) {
@@ -460,9 +570,15 @@ class EffectsRenderer(private val dp: Float) {
         sprite(c, x0, y0, 12f * dp * w, Color.rgb(170, 230, 255), 0.8f)
     }
 
-    /** Paint spray cone from the nozzle to the finger, in the current colour. */
     companion object {
-        /** Paint blaster colours: one per press, in turn. */
+        private const val EMBER = 0xFFD8401A.toInt()
+        private const val GLOW_ORANGE = 0xFFFF7A1E.toInt()
+        private const val FLAME_YELLOW = 0xFFFFC43A.toInt()
+        private const val FLAME_ORANGE = 0xFFFF8A24.toInt()
+        private const val FLAME_CORE = 0xFFFFF6C8.toInt()
+        private const val ACID_GLOW = 0xFF7CFF3A.toInt()
+        private const val VOID_PURPLE = 0xFF7A2CFF.toInt()
+        /** Paint blaster colours; spec 007 US3 picks one at random for every shot. */
         val PAINT_COLORS = intArrayOf(
             Color.rgb(255, 64, 129), Color.rgb(46, 196, 255), Color.rgb(255, 210, 63),
             Color.rgb(87, 217, 106), Color.rgb(170, 110, 255), Color.rgb(255, 128, 40),

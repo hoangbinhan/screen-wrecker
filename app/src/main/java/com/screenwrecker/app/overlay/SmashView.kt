@@ -25,13 +25,22 @@ import com.screenwrecker.app.core.geometry.Shapes
 import com.screenwrecker.app.core.geometry.chance
 import com.screenwrecker.app.core.geometry.gauss
 import com.screenwrecker.app.core.geometry.range
+import com.screenwrecker.app.core.sim.AcidDrop
+import com.screenwrecker.app.core.sim.AcidFlow
+import com.screenwrecker.app.core.sim.Bird
+import com.screenwrecker.app.core.sim.BirdBrain
+import com.screenwrecker.app.core.sim.BirdEvent
+import com.screenwrecker.app.core.sim.BirdState
 import com.screenwrecker.app.core.sim.DropPhysics
+import com.screenwrecker.app.core.sim.FireField
 import com.screenwrecker.app.core.sim.HeldFacing
 import com.screenwrecker.app.core.sim.PKind
 import com.screenwrecker.app.core.sim.ParticleSystem
 import com.screenwrecker.app.core.sim.Termite
 import com.screenwrecker.app.core.sim.TermiteBrain
 import com.screenwrecker.app.core.sim.TermiteEvent
+import com.screenwrecker.app.core.sim.Vortex
+import com.screenwrecker.app.core.sim.VortexPhysics
 import com.screenwrecker.app.haptics.Haptics
 import com.screenwrecker.app.settings.WreckPrefs
 import kotlin.math.cos
@@ -57,7 +66,7 @@ class SmashView(
     private val haptics: Haptics,
     private val onExit: () -> Unit,
     private val onHide: () -> Unit,
-) : View(context) {
+) : View(context), FireField.Listener {
 
     private val dp = resources.displayMetrics.density
     private val rng = Random(SystemClock.uptimeMillis())
@@ -83,6 +92,17 @@ class SmashView(
     private val glows = ArrayList<Glow>()
     private val paintballs = ArrayList<PaintShot>()
 
+    // spec 007: spreading fire, birds, monster bites, acid drops and the black hole
+    private var fire: FireField? = null
+    private var fireStream = 0
+    private var fireVol = 0f
+    private val birds = ArrayList<Bird>()
+    private val chomps = ArrayList<Chomp>()
+    private val acidDrops = ArrayList<AcidDrop>()
+    private var vortex: Vortex? = null
+    private val creatures = CreatureArt(dp)
+    private val pullOut = FloatArray(2)
+
     /** Held tools: false = pointing up-left with the body to the right of the finger (spec 005 US6). */
     private var faceRight = false
 
@@ -90,7 +110,7 @@ class SmashView(
     private var hatching = false
     private var downMs = 0L
 
-    /** Paint blaster colour, changes on every press. */
+    /** Paint blaster: index of the last colour shot (spec 007 US3 picks a new random one per shot). */
     private var paintIdx = 0
 
     /** Claw: last point a scratch was cut to, so gouges are drawn in even steps. */
@@ -181,6 +201,8 @@ class SmashView(
         }
         damage = fresh
         damageCanvas = canvas
+        stopCrackle()
+        fire = FireField(w.toFloat(), h.toFloat(), FIRE_CELL * dp)
         particles.floorY = h - insetBottom.toFloat()
         relayoutBar()
     }
@@ -202,7 +224,8 @@ class SmashView(
             !particles.isEmpty || bombs.isNotEmpty() || termites.isNotEmpty() || bolts.isNotEmpty() ||
             hotLines.isNotEmpty() || shockwaves.isNotEmpty() || flashAlpha > 0f ||
             cleanFadeMs >= 0f || swings.isNotEmpty() || clouds.isNotEmpty() || heldAlpha > 0f || recoilMs > 0f || spinSpeed > 0f ||
-            rockets.isNotEmpty() || meteors.isNotEmpty() || glows.isNotEmpty() || paintballs.isNotEmpty()
+            rockets.isNotEmpty() || meteors.isNotEmpty() || glows.isNotEmpty() || paintballs.isNotEmpty() ||
+            fire?.isEmpty == false || birds.isNotEmpty() || chomps.isNotEmpty() || acidDrops.isNotEmpty() || vortex != null
 
     override fun onDraw(canvas: Canvas) {
         if (hidden) {
@@ -221,10 +244,15 @@ class SmashView(
         }
         for (h in hotLines) fx.drawHotLine(canvas, h, LASER_COOL_MS)
         for (g in glows) fx.drawGlow(canvas, g)
+        fire?.let { fx.drawFire(canvas, it, now) }
+        for (d in acidDrops) fx.drawAcidDrop(canvas, d)
         for (t in termites) fx.drawTermite(canvas, t)
         for (b in bombs) fx.drawBomb(canvas, b, now)
         fx.drawParticles(canvas, particles.items)
+        vortex?.let { fx.drawVortex(canvas, it) }
+        for (b in birds) creatures.drawBird(canvas, b)
         for (s in shockwaves) fx.drawShockwave(canvas, s, SHOCK_MS)
+        for (ch in chomps) creatures.drawJaws(canvas, ch)
         for (b in bolts) fx.drawBolt(canvas, b)
         for (r in rockets) fx.drawRocket(canvas, r, now)
         for (m in meteors) fx.drawMeteor(canvas, m, now)
@@ -311,6 +339,12 @@ class SmashView(
             }
             i--
         }
+
+        stepFire(dtMs)
+        stepBirds(dtMs)
+        stepChomps(dtMs)
+        stepAcid(dtMs)
+        stepVortex(dtMs)
 
         i = bolts.size - 1
         while (i >= 0) {
@@ -522,10 +556,18 @@ class SmashView(
                 startLoop(Sfx.FREEZE_LOOP, 0.6f)
                 holdFire(now)
             }
-            WeaponId.PAINT -> {
-                paintIdx = (paintIdx + 1) % EffectsRenderer.PAINT_COLORS.size
+            WeaponId.PAINT -> holdFire(now)
+            WeaponId.MONSTER -> summonMonster(x, y)
+            WeaponId.ACID -> {
+                startLoop(Sfx.ACID_LOOP, 0.5f)
                 holdFire(now)
             }
+            WeaponId.BLACK_HOLE -> {
+                startLoop(Sfx.VORTEX_LOOP, 0.6f)
+                vortex = Vortex(x, y)
+                haptics.pulse(30, 0.4f, force = true)
+            }
+            WeaponId.BIRDS -> releaseBirds(x, y)
         }
     }
 
@@ -537,7 +579,10 @@ class SmashView(
                 val steps = max(1, (d / (9f * dp)).toInt())
                 for (s in 1..steps) {
                     val t = s.toFloat() / steps
-                    painter.scorch(c, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, rng.range(14f, 22f) * dp, 0.07f)
+                    val px = x0 + (x1 - x0) * t
+                    val py = y0 + (y1 - y0) * t
+                    painter.scorch(c, px, py, rng.range(14f, 22f) * dp, 0.07f)
+                    igniteAt(px, py, 14f * dp, 1f)
                 }
             }
             WeaponId.LASER -> laserSegment(x0, y0, x1, y1)
@@ -549,10 +594,15 @@ class SmashView(
                 for (k in 1..steps) {
                     val t = k.toFloat() / steps
                     painter.wash(c, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, WATER_R * dp, 0.3f)
+                    extinguishAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, WATER_R * 1.4f * dp)
                 }
                 killTermitesOnSegment(x0, y0, x1, y1, WATER_R * dp, burnt = false)
             }
             WeaponId.CLAW -> clawTo(x1, y1)
+            WeaponId.BLACK_HOLE -> vortex?.let {
+                it.x = x1
+                it.y = y1
+            }
             WeaponId.FREEZE -> {
                 val c = damageCanvas ?: return
                 val d = Geo.dist(x0, y0, x1, y1)
@@ -572,6 +622,7 @@ class SmashView(
 
     private fun weaponUp() {
         stopLoop()
+        if (weapon == WeaponId.BLACK_HOLE) collapseVortex()
         if (weapon == WeaponId.CHAINSAW || weapon == WeaponId.FLAMETHROWER) haptics.cancel()
     }
 
@@ -593,6 +644,8 @@ class SmashView(
             WeaponId.WATER_GUN -> water(fingerX, fingerY, now)
             WeaponId.FREEZE -> freeze(fingerX, fingerY, now)
             WeaponId.PAINT -> firePaintball(fingerX, fingerY, now)
+            WeaponId.ACID -> acid(fingerX, fingerY, now)
+            WeaponId.BLACK_HOLE -> vortex?.let { if (rng.chance(0.12f)) haptics.pulse(25, 0.2f + 0.5f * it.strength) }
             WeaponId.TERMITES -> if (hatching && now - downMs > HATCH_AFTER_MS) hatchOne(fingerX, fingerY)
             else -> {}
         }
@@ -685,6 +738,8 @@ class SmashView(
             )
         }
         damageCanvas?.let { painter.scorch(it, x, y, rng.range(16f, 26f) * dp, 0.09f) }
+        // spec 007 US4: where the flame touches, the glass catches fire and it spreads by itself
+        igniteAt(x, y, 18f * dp, 1f)
         haptics.pulse(30, 0.22f)
         killTermitesNear(x, y, 22f * dp, burnt = true)
         streamHit(now, x, y)
@@ -756,6 +811,8 @@ class SmashView(
         sounds.play(Sfx.EXPLOSION, 1f, rng.range(0.92f, 1.06f))
         haptics.boom()
         killTermitesNear(x, y, 120f * dp, burnt = true)
+        igniteAt(x, y, 50f * dp, 0.6f)
+        BirdBrain.scare(birds, x, y, 300f * dp)
         hit(x, y)
         // Chain reaction: nearby bombs go off almost at once.
         chainBombs(x, y, 130f * dp)
@@ -796,6 +853,8 @@ class SmashView(
         sounds.play(Sfx.THUNDER, 1f, rng.range(0.9f, 1.12f))
         haptics.pulse(140, 1f, force = true)
         killTermitesNear(x, y, 45f * dp, burnt = true)
+        igniteAt(x, y, 20f * dp, 0.8f)
+        BirdBrain.scare(birds, x, y, 260f * dp)
         hit(x, y)
     }
 
@@ -1026,7 +1085,7 @@ class SmashView(
     private fun rocketBlast(x: Float, y: Float) {
         damageCanvas?.let { c ->
             painter.crack(c, CrackGenerator.generate(x, y, rng.range(90f, 120f) * dp, rng, spokes = 8 + rng.nextInt(3)), 1.1f)
-            painter.crater(c, x, y, rng.range(18f, 22f) * dp)
+            painter.crater(c, x, y, rng.range(18f, 22f) * dp, rng)
         }
         blastParticles(x, y, debris = 22, power = 0.75f)
         glows += Glow(x, y, 60f * dp, Color.rgb(255, 120, 40), 650f)
@@ -1035,6 +1094,8 @@ class SmashView(
         sounds.play(Sfx.EXPLOSION, 0.85f, rng.range(1.1f, 1.22f))
         haptics.boom()
         killTermitesNear(x, y, 100f * dp, burnt = true)
+        igniteAt(x, y, 34f * dp, 0.6f)
+        BirdBrain.scare(birds, x, y, 260f * dp)
         chainBombs(x, y, 110f * dp)
         hit(x, y)
     }
@@ -1042,7 +1103,7 @@ class SmashView(
     private fun meteorImpact(x: Float, y: Float) {
         damageCanvas?.let { c ->
             painter.crack(c, CrackGenerator.generate(x, y, rng.range(150f, 190f) * dp, rng, spokes = 10 + rng.nextInt(3)), 1.3f)
-            painter.crater(c, x, y, rng.range(30f, 36f) * dp)
+            painter.crater(c, x, y, rng.range(30f, 36f) * dp, rng)
         }
         blastParticles(x, y, debris = 34, power = 1f)
         // hot molten rim that cools down
@@ -1053,6 +1114,8 @@ class SmashView(
         sounds.play(Sfx.EXPLOSION, 1f, rng.range(0.74f, 0.82f))
         haptics.boom()
         killTermitesNear(x, y, 110f * dp, burnt = true)
+        igniteAt(x, y, 46f * dp, 0.7f)
+        BirdBrain.scare(birds, x, y, 320f * dp)
         chainBombs(x, y, 140f * dp)
         hit(x, y)
     }
@@ -1090,16 +1153,17 @@ class SmashView(
         }
     }
 
-    /** Monster claw: three parallel gouges along the drag, cut in even steps. */
+    /** Cat paw: four parallel scratches along the drag, cut in even steps. */
     private fun clawTo(x: Float, y: Float) {
         val c = damageCanvas ?: return
         val d = Geo.dist(clawX, clawY, x, y)
         if (d < CLAW_STEP * dp) return
         val nx = -(y - clawY) / d
         val ny = (x - clawX) / d
-        for (k in -1..1) {
-            val off = k * CLAW_GAP * dp
-            val w = (if (k == 0) 3.6f else 2.9f) * dp
+        // spec 007 US2: a cat paw has four claws
+        for (k in 0..3) {
+            val off = (k - 1.5f) * CLAW_GAP * dp
+            val w = (if (k == 1 || k == 2) 3.4f else 2.8f) * dp
             painter.gouge(c, clawX + nx * off, clawY + ny * off, x + nx * off, y + ny * off, w)
         }
         if (rng.chance(0.5f)) {
@@ -1155,6 +1219,7 @@ class SmashView(
             i--
         }
         killTermitesNear(x, y, 24f * dp, burnt = false, frozen = true)
+        extinguishAt(x, y, 30f * dp)
         haptics.pulse(15, 0.18f)
         streamHit(now, x, y)
     }
@@ -1186,7 +1251,7 @@ class SmashView(
         val (nx, ny) = nozzle(WeaponId.PAINT)
         val tx = x + rng.gauss() * 4f * dp
         val ty = y + rng.gauss() * 4f * dp
-        paintballs += PaintShot(nx, ny, tx, ty, EffectsRenderer.PAINT_COLORS[paintIdx])
+        paintballs += PaintShot(nx, ny, tx, ty, nextPaintColor())
         repeat(3) {
             particles.spawn(PKind.DUST, nx, ny, rng.gauss() * 40f * dp, rng.gauss() * 40f * dp, 0.25f, rng.range(3f, 5f) * dp)
         }
@@ -1355,6 +1420,7 @@ class SmashView(
             i--
         }
         killTermitesNear(x, y, r, burnt = false)
+        extinguishAt(x, y, r * 1.4f)
         // droplets splash out of the spot
         repeat(3) {
             val a = rng.nextFloat() * Geo.TAU
@@ -1408,6 +1474,414 @@ class SmashView(
         sounds.play(Sfx.ICE, 0.7f, rng.range(0.9f, 1.2f), minGapMs = 60)
     }
 
+    // ---- spec 007: spreading fire ---------------------------------------------------------------
+
+    /** A cell caught fire: the glass under it starts to brown. */
+    override fun onIgnite(x: Float, y: Float, heat: Float) {
+        val f = fire ?: return
+        damageCanvas?.let { painter.scorch(it, x, y, f.cell * 1.3f, 0.1f * heat) }
+    }
+
+    /** A cell burnt out: it leaves a darker sooty patch and sometimes a curl of smoke. */
+    override fun onBurnOut(x: Float, y: Float, heat: Float) {
+        val f = fire ?: return
+        damageCanvas?.let { painter.scorch(it, x, y, f.cell * 1.15f, 0.22f * heat) }
+        if (rng.chance(0.25f)) {
+            particles.spawn(PKind.SMOKE, x, y, rng.gauss() * 12f * dp, -rng.range(20f, 50f) * dp, rng.range(0.9f, 1.5f), rng.range(10f, 16f) * dp)
+        }
+    }
+
+    private fun igniteAt(x: Float, y: Float, radius: Float, power: Float) {
+        fire?.ignite(x, y, radius, power, rng, this)
+    }
+
+    /** Water and ice put fire out with a hiss and a puff of steam. */
+    private fun extinguishAt(x: Float, y: Float, radius: Float) {
+        val n = fire?.extinguish(x, y, radius) ?: 0
+        if (n <= 0) return
+        repeat(min(6, 1 + n / 2)) {
+            particles.spawn(
+                PKind.STEAM, x + rng.gauss() * radius * 0.4f, y + rng.gauss() * radius * 0.4f,
+                rng.gauss() * 20f * dp, -rng.range(30f, 80f) * dp, rng.range(0.8f, 1.4f), rng.range(12f, 20f) * dp,
+            )
+        }
+        sounds.play(Sfx.FIZZ, 0.5f, rng.range(1f, 1.2f), minGapMs = 160)
+    }
+
+    private fun stepFire(dtMs: Float) {
+        val f = fire ?: return
+        if (f.isEmpty) {
+            stopCrackle()
+            return
+        }
+        f.step(dtMs, rng, this)
+        val n = f.burningCells
+        // flame tongues lick up from a few burning cells, smoke rises from the bigger fires
+        repeat(min(6, (n + 3) / 4)) {
+            val i = f.randomBurning(rng)
+            if (i >= 0) {
+                val s = f.strengthOf(i)
+                if (s > 0.15f) {
+                    particles.spawn(
+                        PKind.FLAME, f.cx(i) + rng.gauss() * 3f * dp, f.cy(i),
+                        rng.gauss() * 14f * dp, -rng.range(50f, 120f) * dp, rng.range(0.3f, 0.55f), rng.range(8f, 14f) * dp * (0.6f + 0.6f * s),
+                    )
+                }
+            }
+        }
+        if (n > 0 && rng.chance(min(0.5f, n * 0.015f))) {
+            val i = f.randomBurning(rng)
+            if (i >= 0) {
+                particles.spawn(PKind.SMOKE, f.cx(i), f.cy(i) - 8f * dp, rng.gauss() * 14f * dp, -rng.range(30f, 70f) * dp, rng.range(1.2f, 2f), rng.range(14f, 24f) * dp)
+            }
+        }
+        if (n > 0 && rng.chance(0.08f)) {
+            val i = f.randomBurning(rng)
+            if (i >= 0) sparks(f.cx(i), f.cy(i), 1, 120f, warm = true)
+        }
+        if (n > 0) {
+            // bugs caught by the flames burn, bombs on fire go off, birds fly away from it
+            var k = termites.size - 1
+            while (k >= 0) {
+                if (k < termites.size && f.isBurningAt(termites[k].x, termites[k].y)) killTermite(k, burnt = true)
+                k--
+            }
+            for (b in bombs) {
+                if (b.drop.resting && b.fuseMs > FIRE_FUSE_MS && f.isBurningAt(b.x, b.y)) {
+                    b.fuseMs = FIRE_FUSE_MS
+                    b.nextTickMs = 0f
+                }
+            }
+            for (b in birds) {
+                if (b.grounded && f.heatAt(b.x, b.y + 6f * dp) > 0f) BirdBrain.scare(birds, b.x, b.y, 10f * dp)
+            }
+            // crackle louder as more of the glass burns
+            val vol = (0.15f + n / 110f).coerceAtMost(0.75f)
+            if (fireStream == 0) {
+                fireStream = sounds.play(Sfx.CRACKLE_LOOP, vol, 1f, minGapMs = 400, loop = true)
+                fireVol = vol
+            } else if (kotlin.math.abs(vol - fireVol) > 0.04f) {
+                sounds.setVolume(fireStream, vol)
+                fireVol = vol
+            }
+            if (rng.chance(0.06f)) haptics.pulse(12, 0.12f)
+        } else {
+            stopCrackle()
+        }
+    }
+
+    private fun stopCrackle() {
+        if (fireStream != 0) {
+            sounds.stop(fireStream)
+            fireStream = 0
+        }
+    }
+
+    // ---- spec 007: birds -------------------------------------------------------------------------
+
+    /** A tap calls in a few sparrows that hunt the bugs, then peck the glass. */
+    private fun releaseBirds(x: Float, y: Float) {
+        val room = Limits.MAX_BIRDS - birds.count { it.state != BirdState.LEAVE }
+        if (room <= 0) {
+            sounds.play(Sfx.CLICK, 0.4f, 0.7f)
+            return
+        }
+        birds += BirdBrain.flock(x, y, min(room, Limits.BIRDS_PER_TAP), width.toFloat(), height.toFloat(), dp, rng)
+        // birds leaving for good are dropped first when the flock is too big
+        while (birds.size > Limits.MAX_BIRDS * 2) birds.removeAt(0)
+        sounds.play(Sfx.CHIRP, 0.8f, rng.range(0.95f, 1.1f))
+        haptics.pulse(12, 0.25f, force = true)
+    }
+
+    private fun stepBirds(dtMs: Float) {
+        if (birds.isEmpty()) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        var i = birds.size - 1
+        while (i >= 0) {
+            val b = birds[i]
+            when (BirdBrain.step(b, dtMs, termites, w, h, dp, rng)) {
+                BirdEvent.EAT -> b.eaten?.let { t -> if (termites.remove(t)) gulp(t.x, t.y) }
+                BirdEvent.PECK -> peckGlass(b)
+                BirdEvent.POOP -> damageCanvas?.let {
+                    painter.dropping(it, b.x + rng.gauss() * 3f * dp, b.y + 8f * dp, rng.range(3.5f, 5.5f) * dp, rng)
+                    sounds.play(Sfx.SPLAT, 0.25f, rng.range(1.3f, 1.6f), minGapMs = 200)
+                }
+                BirdEvent.GONE -> birds.removeAt(i)
+                BirdEvent.NONE -> {}
+            }
+            if (i < birds.size && birds[i] === b && !b.grounded && rng.chance(0.004f * dtMs / 16f)) {
+                sounds.play(Sfx.CHIRP, 0.45f, rng.range(0.9f, 1.25f), minGapMs = 500)
+            }
+            i--
+        }
+    }
+
+    /** A bird swallows a termite: a tiny squish and a happy chirp. */
+    private fun gulp(x: Float, y: Float) {
+        repeat(3) {
+            val a = rng.nextFloat() * Geo.TAU
+            particles.spawn(PKind.DEBRIS, x, y, cos(a) * 60f * dp, sin(a) * 60f * dp - 40f * dp, 0.35f, 1.2f * dp, variant = rng.nextInt(3))
+        }
+        sounds.play(Sfx.SQUISH, 0.35f, rng.range(1.2f, 1.45f), minGapMs = 60)
+        sounds.play(Sfx.CHIRP, 0.55f, rng.range(1f, 1.2f), minGapMs = 250)
+        pendingHits++ // not hit(): that would scare the bird that just ate
+    }
+
+    /** Where the beak lands when the bird tips forward, matching [CreatureArt.drawBird]. */
+    private fun peckGlass(b: Bird) {
+        val c = damageCanvas ?: return
+        val px = b.x + (if (b.facingRight) 1f else -1f) * 25f * dp
+        val py = b.y + 3f * dp
+        painter.peck(c, px, py, rng.range(1.1f, 1.8f) * dp)
+        if (rng.chance(0.3f)) {
+            painter.crack(c, CrackGenerator.generate(px, py, rng.range(6f, 12f) * dp, rng, spokes = 3, withRings = false), 0.5f)
+        }
+        if (rng.chance(0.4f)) {
+            particles.spawn(
+                PKind.SHARD, px, py, rng.gauss() * 60f * dp, -rng.range(40f, 110f) * dp, 0.45f, rng.range(0.9f, 1.5f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-700f, 700f),
+            )
+        }
+        sounds.play(Sfx.PECK, 0.4f, rng.range(0.9f, 1.2f), minGapMs = 45)
+        pendingHits++
+    }
+
+    /** Feathers fly when a bird is caught by the monster or the black hole. */
+    private fun featherPuff(x: Float, y: Float, n: Int) {
+        repeat(n) {
+            val a = rng.nextFloat() * Geo.TAU
+            val sp = rng.range(40f, 160f) * dp
+            particles.spawn(
+                PKind.FEATHER, x, y, cos(a) * sp, sin(a) * sp - 60f * dp, rng.range(1.2f, 2f), rng.range(4f, 6f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-200f, 200f), variant = rng.nextInt(2),
+            )
+        }
+    }
+
+    // ---- spec 007: monster -----------------------------------------------------------------------
+
+    private fun summonMonster(x: Float, y: Float) {
+        if (chomps.size >= Limits.MAX_CHOMPS) {
+            val old = chomps.removeAt(0)
+            if (!old.bitten) monsterBite(old)
+        }
+        chomps += Chomp(x, y, rng.range(42f, 50f) * dp, rng.nextInt())
+        sounds.play(Sfx.GROWL, 0.7f, rng.range(0.75f, 0.9f))
+        haptics.pulse(30, 0.5f, force = true)
+        damageCanvas?.let { painter.crack(it, CrackGenerator.generate(x, y, rng.range(40f, 60f) * dp, rng, spokes = 6, withRings = false), 0.7f) }
+    }
+
+    private fun stepChomps(dtMs: Float) {
+        var i = chomps.size - 1
+        while (i >= 0) {
+            val ch = chomps[i]
+            ch.ageMs += dtMs
+            if (!ch.bitten && ch.ageMs >= Chomp.BITE_AT) monsterBite(ch)
+            if (ch.ageMs >= Chomp.TOTAL_MS) chomps.removeAt(i)
+            i--
+        }
+    }
+
+    /** The jaws snap shut: a toothed chunk is bitten out and everything in it is eaten. */
+    private fun monsterBite(ch: Chomp) {
+        ch.bitten = true
+        val x = ch.x
+        val y = ch.y
+        val r = ch.r * 0.8f
+        damageCanvas?.let { c ->
+            painter.crack(c, CrackGenerator.generate(x, y, r * 2.6f, rng, spokes = 8 + rng.nextInt(3)), 1f)
+            painter.chomp(c, Shapes.monsterBite(x, y, r, 5, rng), x, y, r, rng)
+        }
+        repeat(14) {
+            val a = rng.nextFloat() * Geo.TAU
+            val s = rng.range(160f, 420f) * dp
+            particles.spawn(
+                PKind.SHARD, x + cos(a) * r, y + sin(a) * r * 0.6f, cos(a) * s, sin(a) * s - 180f * dp, rng.range(0.6f, 1.1f), rng.range(2f, 4f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-720f, 720f), variant = rng.nextInt(3),
+            )
+        }
+        // eat what is in the mouth
+        killTermitesNear(x, y, r * 1.1f, burnt = false)
+        var i = birds.size - 1
+        while (i >= 0) {
+            val b = birds[i]
+            if (Geo.dist(x, y, b.x, b.y) < r * 1.2f) {
+                birds.removeAt(i)
+                featherPuff(b.x, b.y, 8)
+            }
+            i--
+        }
+        i = bombs.size - 1
+        while (i >= 0) {
+            if (Geo.dist(x, y, bombs[i].x, bombs[i].y) < r) {
+                bombs.removeAt(i)
+                sounds.play(Sfx.THUD, 0.8f, 0.7f, minGapMs = 60)
+            }
+            i--
+        }
+        extinguishAt(x, y, r)
+        BirdBrain.scare(birds, x, y, 220f * dp)
+        shockwaves += Shockwave(x, y, 120f * dp)
+        sounds.play(Sfx.CHOMP, 1f, rng.range(0.9f, 1.08f))
+        haptics.boom()
+        hit(x, y)
+    }
+
+    // ---- spec 007: acid --------------------------------------------------------------------------
+
+    /** Held acid: a blot eats in under the finger and drops run down from it. */
+    private fun acid(x: Float, y: Float, now: Long) {
+        damageCanvas?.let { painter.acidBlot(it, x + rng.gauss() * 3f * dp, y + rng.gauss() * 3f * dp, rng.range(5f, 9f) * dp, rng) }
+        val n = if (rng.chance(0.4f)) 2 else 1
+        repeat(n) {
+            if (acidDrops.size < Limits.MAX_ACID_DROPS) acidDrops += AcidFlow.spawn(x + rng.gauss() * 6f * dp, y + rng.range(2f, 6f) * dp, dp, rng)
+        }
+        repeat(2) {
+            particles.spawn(PKind.BUBBLE, x + rng.gauss() * 6f * dp, y + rng.gauss() * 4f * dp, rng.gauss() * 15f * dp, -rng.range(10f, 40f) * dp, rng.range(0.4f, 0.8f), rng.range(1.5f, 3f) * dp)
+        }
+        if (rng.chance(0.25f)) particles.spawn(PKind.STEAM, x, y, rng.gauss() * 10f * dp, -rng.range(20f, 50f) * dp, 1f, rng.range(8f, 14f) * dp)
+        killTermitesNear(x, y, 14f * dp, burnt = false)
+        haptics.pulse(12, 0.15f)
+        streamHit(now, x, y)
+    }
+
+    private fun stepAcid(dtMs: Float) {
+        if (acidDrops.isEmpty()) return
+        val c = damageCanvas
+        var i = acidDrops.size - 1
+        while (i >= 0) {
+            val d = acidDrops[i]
+            val alive = AcidFlow.step(d, dtMs, dp, particles.floorY)
+            if (c != null && (d.x != d.prevX || d.y != d.prevY)) painter.acidTrail(c, d.prevX, d.prevY, d.x, d.y, d.size * (0.45f + 0.55f * d.strength))
+            if (termites.isNotEmpty()) killTermitesOnSegment(d.prevX, d.prevY, d.x, d.y, 8f * dp, burnt = false)
+            if (rng.chance(0.06f)) particles.spawn(PKind.BUBBLE, d.x, d.y, rng.gauss() * 10f * dp, -rng.range(10f, 30f) * dp, 0.5f, rng.range(1.2f, 2.2f) * dp)
+            if (!alive) {
+                acidDrops.removeAt(i)
+                if (c != null) painter.acidBlot(c, d.x, d.y, d.size * 1.7f, rng)
+                particles.spawn(PKind.STEAM, d.x, d.y, 0f, -rng.range(20f, 40f) * dp, 0.9f, rng.range(8f, 12f) * dp)
+                sounds.play(Sfx.FIZZ, 0.3f, rng.range(1.2f, 1.5f), minGapMs = 220)
+            }
+            i--
+        }
+    }
+
+    // ---- spec 007: black hole --------------------------------------------------------------------
+
+    private fun stepVortex(dtMs: Float) {
+        val v = vortex ?: return
+        VortexPhysics.grow(v, dtMs)
+        sounds.setRate(loopStream, 0.8f + 0.5f * v.strength)
+        val reach = VortexPhysics.reach(v, dp)
+        // dust and glass bits are torn off the glass at the edge and drawn in
+        repeat(1 + (2 * v.strength).toInt()) {
+            val a = rng.nextFloat() * Geo.TAU
+            val d = reach * rng.range(0.55f, 0.95f)
+            if (rng.chance(0.5f)) {
+                particles.spawn(PKind.DUST, v.x + cos(a) * d, v.y + sin(a) * d, 0f, 0f, 1.5f, rng.range(3f, 6f) * dp)
+            } else {
+                particles.spawn(
+                    PKind.SHARD, v.x + cos(a) * d, v.y + sin(a) * d, 0f, 0f, 1.5f, rng.range(1f, 2.2f) * dp,
+                    rot = rng.range(0f, 360f), spin = rng.range(-900f, 900f), variant = rng.nextInt(3),
+                )
+            }
+        }
+        for (p in particles.items) {
+            if (p.life <= 0f) continue
+            if (VortexPhysics.pull(v, p.x, p.y, dtMs, dp, pullOut)) {
+                p.life = 0f
+            } else {
+                p.x = pullOut[0]
+                p.y = pullOut[1]
+            }
+        }
+        var i = termites.size - 1
+        while (i >= 0) {
+            val t = termites[i]
+            if (VortexPhysics.pull(v, t.x, t.y, dtMs, dp, pullOut)) {
+                termites.removeAt(i)
+                v.swallowed++
+            } else {
+                t.x = pullOut[0]
+                t.y = pullOut[1]
+            }
+            i--
+        }
+        if (birds.isNotEmpty()) BirdBrain.scare(birds, v.x, v.y, reach)
+        i = birds.size - 1
+        while (i >= 0) {
+            val b = birds[i]
+            if (VortexPhysics.pull(v, b.x, b.y, dtMs * 0.6f, dp, pullOut)) {
+                birds.removeAt(i)
+                featherPuff(v.x, v.y, 5)
+                v.swallowed++
+            } else {
+                b.x = pullOut[0]
+                b.y = pullOut[1]
+            }
+            i--
+        }
+        i = bombs.size - 1
+        while (i >= 0) {
+            val b = bombs[i]
+            if (b.drop.resting) {
+                if (VortexPhysics.pull(v, b.x, b.y, dtMs * 0.7f, dp, pullOut)) {
+                    bombs.removeAt(i)
+                    v.swallowed++
+                } else {
+                    b.x = pullOut[0]
+                    b.y = pullOut[1]
+                }
+            }
+            i--
+        }
+        fire?.let { if (!it.isEmpty) it.extinguish(v.x, v.y, VortexPhysics.horizon(v, dp) * 1.4f) }
+    }
+
+    /** Letting go: the black hole collapses with a bang and leaves a spiral scar. */
+    private fun collapseVortex() {
+        val v = vortex ?: return
+        vortex = null
+        val s = v.strength
+        val x = v.x
+        val y = v.y
+        val r = (60f + 120f * s) * dp
+        damageCanvas?.let { c ->
+            painter.crack(c, CrackGenerator.generate(x, y, r * 1.2f, rng, spokes = 7 + (5 * s).toInt()), 0.8f + 0.5f * s)
+            painter.swirl(c, x, y, r, Shapes.spiral(x, y, r, 5, rng))
+        }
+        // it spits out bits of what it swallowed
+        repeat(10 + (20 * s).toInt() + min(20, v.swallowed * 2)) {
+            val a = rng.nextFloat() * Geo.TAU
+            val sp = rng.range(200f, 700f) * dp * (0.5f + 0.5f * s)
+            particles.spawn(
+                PKind.DEBRIS, x, y, cos(a) * sp, sin(a) * sp - 150f * dp, rng.range(0.8f, 1.4f), rng.range(2f, 5f) * dp,
+                rot = rng.range(0f, 360f), spin = rng.range(-800f, 800f), variant = rng.nextInt(3),
+            )
+        }
+        sparks(x, y, 10 + (16 * s).toInt(), 500f, warm = false)
+        particles.spawn(PKind.FLASH, x, y, 0f, 0f, 0.12f, (50f + 70f * s) * dp, rot = rng.range(0f, 90f))
+        shockwaves += Shockwave(x, y, (120f + 200f * s) * dp, Color.rgb(190, 140, 255))
+        flashAlpha = max(flashAlpha, 0.15f + 0.35f * s)
+        sounds.play(Sfx.COLLAPSE, 0.5f + 0.5f * s, rng.range(0.95f, 1.05f))
+        if (s > 0.3f) haptics.boom() else haptics.pulse(60, 0.7f, force = true)
+        killTermitesNear(x, y, r * 0.6f, burnt = false)
+        BirdBrain.scare(birds, x, y, 400f * dp)
+        chainBombs(x, y, r * 0.7f)
+        hit(x, y)
+    }
+
+    // ---- spec 007: paint, one random colour per shot -------------------------------------------
+
+    /** A random paint colour, never the same as the last shot. */
+    private fun nextPaintColor(): Int {
+        val n = EffectsRenderer.PAINT_COLORS.size
+        var k = rng.nextInt(n - 1)
+        if (k >= paintIdx) k++
+        paintIdx = k
+        return EffectsRenderer.PAINT_COLORS[k]
+    }
+
     // ---- hide / show (spec 003 US1) ----------------------------------------------------------
 
     /** Hidden: nothing is drawn, sounds stop and time stands still; the damage is kept. */
@@ -1420,6 +1894,8 @@ class SmashView(
             fingerDown = false
             owner = Owner.NONE
             heldAlpha = 0f
+            vortex = null
+            stopCrackle()
             flushHits()
             visibility = INVISIBLE
         } else {
@@ -1441,6 +1917,8 @@ class SmashView(
 
     @Suppress("UNUSED_PARAMETER")
     private fun hit(x: Float, y: Float) {
+        // birds flutter away from anything smashed close to them
+        if (birds.isNotEmpty() && weapon != WeaponId.BIRDS) BirdBrain.scare(birds, x, y, 60f * dp)
         pendingHits++
         if (pendingHits >= 40) flushHits()
     }
@@ -1465,6 +1943,12 @@ class SmashView(
         meteors.clear()
         glows.clear()
         paintballs.clear()
+        fire?.clear()
+        stopCrackle()
+        birds.clear()
+        chomps.clear()
+        acidDrops.clear()
+        vortex = null
         cleanFadeMs = CLEAN_MS
         sounds.play(Sfx.WHOOSH, 0.8f)
         haptics.pulse(25, 0.4f, force = true)
@@ -1480,6 +1964,7 @@ class SmashView(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         stopLoop()
+        stopCrackle()
         haptics.cancel()
         flushHits()
         damage?.recycle()
@@ -1489,6 +1974,9 @@ class SmashView(
     }
 
     internal companion object {
+        /** Spec 007 US4: size of one fire cell, in dp, and how soon a burning bomb goes off. */
+        const val FIRE_CELL = 12f
+        const val FIRE_FUSE_MS = 300f
         const val CLEAN_MS = 420f
         const val LASER_COOL_MS = 1300f
         const val SHOCK_MS = 450f
@@ -1518,7 +2006,7 @@ class SmashView(
         )
 
         private val NO_LINES = FloatArray(0)
-        const val CLAW_GAP = 13f
+        const val CLAW_GAP = 11f
         const val CLAW_STEP = 9f
         const val ROCKET_SPEED = 1.5f // dp per ms
         const val METEOR_SPEED = 1.15f // dp per ms

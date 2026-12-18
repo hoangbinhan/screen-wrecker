@@ -12,9 +12,13 @@
     <string name="weapon_shotgun">Súng hoa cải</string>
     <string name="weapon_rocket">Súng phóng tên lửa</string>
     <string name="weapon_meteor">Thiên thạch</string>
-    <string name="weapon_claw">Móng vuốt quái vật</string>
+    <string name="weapon_claw">Vuốt mèo</string>
     <string name="weapon_freeze">Súng băng</string>
     <string name="weapon_paint">Súng sơn</string>
+    <string name="weapon_monster">Quái vật</string>
+    <string name="weapon_acid">Axit</string>
+    <string name="weapon_black_hole">Hố đen</string>
+    <string name="weapon_birds">Đàn chim</string>
     <string name="hint_tap">chạm</string>
     <string name="hint_hold">giữ &amp; kéo</string>
 

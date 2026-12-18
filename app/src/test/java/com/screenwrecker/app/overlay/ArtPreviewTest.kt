@@ -13,6 +13,10 @@ import com.screenwrecker.app.core.geometry.Shapes
 import com.screenwrecker.app.core.sim.PKind
 import com.screenwrecker.app.core.sim.ParticleSystem
 import com.screenwrecker.app.core.sim.Termite
+import com.screenwrecker.app.core.sim.AcidDrop
+import com.screenwrecker.app.core.sim.Bird
+import com.screenwrecker.app.core.sim.FireField
+import com.screenwrecker.app.core.sim.Vortex
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -271,6 +275,57 @@ class ArtPreviewTest {
             c.drawBitmap(icon, 20f + k * (size + 20f), 20f, null)
         }
         save(bmp, "launcher.png")
+    }
+
+    @Test
+    fun fireAndFoodChainScene() {
+        // Spec 007: natural craters, a monster bite, acid, birds, spreading fire and a black hole.
+        val w = 900
+        val h = 600
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        wallpaper(c, w, h)
+        val dmg = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val dc = Canvas(dmg)
+        val rng = Random(11)
+        val painter = MarkPainter(dp)
+        painter.crater(dc, 130f, 130f, 34f * dp, Random(1))
+        painter.crater(dc, 330f, 110f, 22f * dp, Random(2))
+        painter.chomp(dc, Shapes.monsterBite(560f, 120f, 26f * dp, 7, rng), 560f, 120f, 26f * dp, rng)
+        painter.acidTrail(dc, 780f, 60f, 790f, 260f, 5f * dp)
+        painter.acidBlot(dc, 790f, 262f, 9f * dp, rng)
+        painter.dropping(dc, 420f, 330f, 4f * dp, rng)
+        painter.peck(dc, 460f, 340f, 2.5f * dp)
+        painter.swirl(dc, 720f, 460f, 60f * dp, Shapes.spiral(720f, 460f, 60f * dp, 4, rng))
+        c.drawBitmap(dmg, 0f, 0f, null)
+
+        val fx = EffectsRenderer(dp)
+        val fire = FireField(w.toFloat(), h.toFloat(), 12f * dp)
+        fire.ignite(180f, 430f, 20f * dp, 1f, rng, null)
+        for (k in 0 until 40) fire.step(50f, rng, null)
+        fx.drawFire(c, fire, 0L)
+        fx.drawAcidDrop(c, AcidDrop(785f, 200f, 200f, 40f, 5f * dp, 2f))
+        val v = Vortex(720f, 460f)
+        v.strength = 0.8f
+        v.spin = 0.3f
+        fx.drawVortex(c, v)
+
+        val art = CreatureArt(dp)
+        val flying = Bird(380f, 260f, 500f, 300f, 4000f)
+        flying.flap = 0.25f
+        art.drawBird(c, flying)
+        val sitting = Bird(460f, 330f, 460f, 330f, 4000f)
+        sitting.grounded = true
+        sitting.facingRight = false
+        art.drawBird(c, sitting)
+        val pecking = Bird(520f, 360f, 520f, 360f, 4000f)
+        pecking.grounded = true
+        pecking.peckAgeMs = 60f
+        art.drawBird(c, pecking)
+        val open = Chomp(560f, 260f, 26f * dp, 3)
+        open.ageMs = Chomp.OPEN_MS * 0.9f
+        art.drawJaws(c, open)
+        save(bmp, "fire.png")
     }
 
     @Test

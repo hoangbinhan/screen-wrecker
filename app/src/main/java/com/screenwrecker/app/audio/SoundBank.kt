@@ -81,6 +81,14 @@ class SoundBank(context: Context, var enabled: Boolean) {
         if (streamId != 0) pool.setRate(streamId, rate.coerceIn(0.5f, 2f))
     }
 
+    /** Spec 007: the fire crackle gets louder as more of the glass burns. */
+    fun setVolume(streamId: Int, volume: Float) {
+        if (streamId != 0) {
+            val v = volume.coerceIn(0f, 1f)
+            pool.setVolume(streamId, v, v)
+        }
+    }
+
     fun stop(streamId: Int) {
         if (streamId != 0) pool.stop(streamId)
     }

@@ -16,6 +16,11 @@ enum class PKind(val gravityDp: Float, val drag: Float) {
     WATER(1300f, 0.5f),
     ICE(1400f, 0.3f),
     PAINT(1100f, 0.6f),
+
+    // spec 007
+    FEATHER(90f, 3.2f),
+    BUBBLE(-60f, 2f),
+    STEAM(-120f, 1.4f),
 }
 
 class Particle {

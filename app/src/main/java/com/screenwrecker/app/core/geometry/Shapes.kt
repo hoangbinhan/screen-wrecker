@@ -66,4 +66,77 @@ object Shapes {
         }
         return Splat(outline, drops)
     }
+
+    /**
+     * Spec 007: a hole punched through glass. Jagged and uneven, with a few deep notches and
+     * sharp spikes, never a circle. [r] is the typical radius.
+     */
+    fun jaggedHole(cx: Float, cy: Float, r: Float, rng: Random): FloatArray {
+        val pts = 15 + rng.nextInt(6)
+        val out = FloatArray(pts * 2)
+        val rot = rng.nextFloat() * Geo.TAU
+        // a slightly squashed, tilted base so the hole is not round
+        val sx = rng.range(0.85f, 1.15f)
+        val sy = 2f - sx
+        for (i in 0 until pts) {
+            val a = rot + (i + rng.range(-0.35f, 0.35f)) * Geo.TAU / pts
+            val f = when {
+                rng.chance(0.18f) -> rng.range(1.15f, 1.4f) // shard spike
+                rng.chance(0.15f) -> rng.range(0.5f, 0.65f) // notch
+                i % 2 == 0 -> rng.range(0.85f, 1.05f)
+                else -> rng.range(0.7f, 0.9f)
+            }
+            out[i * 2] = cx + cos(a) * r * f * sx
+            out[i * 2 + 1] = cy + sin(a) * r * f * sy
+        }
+        return out
+    }
+
+    /**
+     * Spec 007: a monster bite. A wide oval taken out of the glass whose top and bottom edges are
+     * rows of sharp tooth notches. [teeth] per jaw.
+     */
+    fun monsterBite(cx: Float, cy: Float, r: Float, teeth: Int, rng: Random): FloatArray {
+        val n = teeth * 2
+        val pts = ArrayList<Float>(n * 4 + 8)
+        val rx = r * 1.3f
+        val ry = r * 0.85f
+        // upper jaw: from the left corner over the top to the right corner
+        for (i in 0..n) {
+            val a = Math.PI.toFloat() + i * Math.PI.toFloat() / n
+            val f = if (i % 2 == 1) rng.range(0.72f, 0.82f) else rng.range(0.97f, 1.05f)
+            pts += cx + cos(a) * rx * (if (i == 0 || i == n) 1f else f)
+            pts += cy + sin(a) * ry * f
+        }
+        // lower jaw: back along the bottom
+        for (i in 1 until n) {
+            val a = i * Math.PI.toFloat() / n
+            val f = if (i % 2 == 1) rng.range(0.72f, 0.82f) else rng.range(0.97f, 1.05f)
+            pts += cx + cos(a) * rx * f
+            pts += cy + sin(a) * ry * f
+        }
+        return pts.toFloatArray()
+    }
+
+    /** Spec 007: [arms] spiral cracks winding out from (cx, cy) to [r], as polylines. */
+    fun spiral(cx: Float, cy: Float, r: Float, arms: Int, rng: Random): List<FloatArray> {
+        val out = ArrayList<FloatArray>(arms)
+        val rot = rng.nextFloat() * Geo.TAU
+        for (k in 0 until arms) {
+            val start = rot + k * Geo.TAU / arms
+            val steps = 18
+            val turn = rng.range(1.6f, 2.4f)
+            val reach = r * rng.range(0.75f, 1.05f)
+            val line = FloatArray((steps + 1) * 2)
+            for (s in 0..steps) {
+                val t = s.toFloat() / steps
+                val rr = reach * (0.12f + 0.88f * t) + rng.range(-1.5f, 1.5f)
+                val a = start + turn * t + rng.range(-0.05f, 0.05f)
+                line[s * 2] = cx + cos(a) * rr
+                line[s * 2 + 1] = cy + sin(a) * rr
+            }
+            out += line
+        }
+        return out
+    }
 }

@@ -79,7 +79,7 @@ class ShapesTest {
 
 class WeaponTest {
     @Test fun barHasFifteenWeaponsAndDefaultIsHammer() {
-        assertEquals(15, WeaponId.entries.size)
+        assertEquals(19, WeaponId.entries.size)
         assertEquals(FireMode.CONTINUOUS, WeaponId.TERMITES.mode)
         assertTrue(Limits.MAX_TERMITES >= 100)
         assertEquals(FireMode.TAP, WeaponId.ROCKET.mode)

@@ -7,7 +7,13 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import com.screenwrecker.app.core.geometry.CrackGenerator
+import com.screenwrecker.app.core.geometry.Geo
 import com.screenwrecker.app.core.geometry.Shapes
+import com.screenwrecker.app.core.geometry.chance
+import com.screenwrecker.app.core.geometry.range
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Bakes permanent damage into the damage bitmap. Everything is drawn from code: no image assets
@@ -294,23 +300,216 @@ class MarkPainter(private val dp: Float) {
         c.drawLine(x0, y0, x1, y1, stroke)
     }
 
-    /** Meteor or rocket crater: dark pit, raised pale rim, charred halo. */
-    fun crater(c: Canvas, x: Float, y: Float, r: Float) {
-        scorch(c, x, y, r * 2.2f, 0.85f)
+    /**
+     * Spec 007 US1: a rocket or meteor punches a ragged hole through the glass. Uneven soot in
+     * several puffs, a crushed ring with short radial cracks and broken ring pieces, the jagged
+     * hole with a deeper inner pit, lit broken-glass edges and chips. No circles.
+     */
+    fun crater(c: Canvas, x: Float, y: Float, r: Float, rng: Random = Random((x * 31f + y).toInt())) {
+        // uneven soot: one main puff and a few offset ones
+        scorch(c, x, y, r * 1.9f, 0.6f)
+        repeat(4 + rng.nextInt(3)) {
+            val a = rng.nextFloat() * Geo.TAU
+            val d = r * rng.range(0.4f, 1.3f)
+            scorch(c, x + cos(a) * d, y + sin(a) * d, r * rng.range(0.9f, 1.7f), rng.range(0.25f, 0.5f))
+        }
+        // crushed glass ring: a milky haze broken by short radial cracks and pieces of ring
         gradientPaint.shader = RadialGradient(
-            x, y, r,
-            intArrayOf(Color.argb(250, 8, 6, 6), Color.argb(240, 24, 18, 16), Color.argb(230, 70, 58, 52), Color.argb(0, 70, 58, 52)),
-            floatArrayOf(0f, 0.55f, 0.85f, 1f),
+            x, y, r * 1.7f,
+            intArrayOf(Color.argb(70, 235, 235, 240), Color.argb(40, 220, 220, 228), Color.TRANSPARENT),
+            floatArrayOf(0.45f, 0.7f, 1f),
             Shader.TileMode.CLAMP,
         )
-        c.drawCircle(x, y, r, gradientPaint)
+        c.drawCircle(x, y, r * 1.7f, gradientPaint)
         gradientPaint.shader = null
-        // lit rim on the top-left, shaded rim on the bottom-right
-        stroke.strokeWidth = r * 0.16f
-        stroke.color = Color.argb(150, 210, 200, 190)
-        c.drawArc(x - r * 0.8f, y - r * 0.8f, x + r * 0.8f, y + r * 0.8f, 160f, 140f, false, stroke)
-        stroke.color = Color.argb(160, 0, 0, 0)
-        c.drawArc(x - r * 0.8f, y - r * 0.8f, x + r * 0.8f, y + r * 0.8f, -20f, 140f, false, stroke)
+        val cracks = ArrayList<FloatArray>()
+        val n = 16 + rng.nextInt(10)
+        for (k in 0 until n) {
+            val a = rng.nextFloat() * Geo.TAU
+            val r0 = r * rng.range(0.7f, 0.95f)
+            val r1 = r0 + r * rng.range(0.25f, 0.85f)
+            val bend = rng.range(-0.12f, 0.12f)
+            cracks += floatArrayOf(
+                x + cos(a) * r0, y + sin(a) * r0,
+                x + cos(a + bend) * (r0 + r1) / 2f, y + sin(a + bend) * (r0 + r1) / 2f,
+                x + cos(a - bend * 0.5f) * r1, y + sin(a - bend * 0.5f) * r1,
+            )
+        }
+        repeat(3 + rng.nextInt(3)) {
+            val rr = r * rng.range(1.15f, 1.6f)
+            val a0 = rng.nextFloat() * Geo.TAU
+            val span = rng.range(0.4f, 1.1f)
+            val seg = 5
+            val arc = FloatArray((seg + 1) * 2)
+            for (s in 0..seg) {
+                val a = a0 + span * s / seg
+                val j = rr * rng.range(0.96f, 1.04f)
+                arc[s * 2] = x + cos(a) * j
+                arc[s * 2 + 1] = y + sin(a) * j
+            }
+            cracks += arc
+        }
+        val cp = polyPath(cracks)
+        shadow.strokeWidth = 2.2f * dp
+        light.strokeWidth = 0.9f * dp
+        c.drawPath(cp, shadow)
+        c.drawPath(cp, light)
+        punch(c, Shapes.jaggedHole(x, y, r, rng), x, y, r, rng)
+    }
+
+    /**
+     * A hole through the glass with [outline]: near-black opening, a darker pit set down-right for
+     * depth, a charred border, lit edges on some sides like broken glass, and little chips.
+     */
+    private fun punch(c: Canvas, outline: FloatArray, x: Float, y: Float, r: Float, rng: Random) {
+        path.rewind()
+        appendPoly(outline, true)
+        // charred border just outside the opening
+        stroke.color = Color.argb(200, 38, 26, 18)
+        stroke.strokeWidth = 3.2f * dp
+        c.drawPath(path, stroke)
+        fill.color = Color.argb(250, 14, 11, 11)
+        c.drawPath(path, fill)
+        // inner pit: the same shape, smaller, shifted away from the light
+        val inner = FloatArray(outline.size)
+        val ox = r * 0.1f
+        val oy = r * 0.14f
+        var i = 0
+        while (i + 1 < outline.size) {
+            val k = rng.range(0.5f, 0.68f)
+            inner[i] = x + ox + (outline[i] - x) * k
+            inner[i + 1] = y + oy + (outline[i + 1] - y) * k
+            i += 2
+        }
+        path.rewind()
+        appendPoly(inner, true)
+        fill.color = Color.argb(255, 2, 2, 3)
+        c.drawPath(path, fill)
+        // broken glass edges catching the light, mostly on the top-left sides
+        val pts = outline.size / 2
+        light.strokeWidth = 1.1f * dp
+        shadow.strokeWidth = 1.6f * dp
+        for (k in 0 until pts) {
+            val x0 = outline[k * 2]
+            val y0 = outline[k * 2 + 1]
+            val x1 = outline[((k + 1) % pts) * 2]
+            val y1 = outline[((k + 1) % pts) * 2 + 1]
+            val mx = (x0 + x1) / 2f - x
+            val my = (y0 + y1) / 2f - y
+            val lit = (-mx - my) > 0f
+            if (lit && rng.chance(0.75f) || !lit && rng.chance(0.2f)) {
+                // a thin bright bevel just outside the edge
+                val len = kotlin.math.hypot(mx, my).coerceAtLeast(1f)
+                val ex = mx / len * 1.6f * dp
+                val ey = my / len * 1.6f * dp
+                c.drawLine(x0 + ex, y0 + ey, x1 + ex, y1 + ey, light)
+            }
+        }
+        // chips of glass scattered round the rim
+        repeat(8 + rng.nextInt(8)) {
+            val a = rng.nextFloat() * Geo.TAU
+            val d = r * rng.range(1.0f, 1.9f)
+            val cx = x + cos(a) * d
+            val cy = y + sin(a) * d
+            val s = rng.range(1.2f, 3.2f) * dp
+            val rot = rng.nextFloat() * Geo.TAU
+            path.rewind()
+            path.moveTo(cx + cos(rot) * s, cy + sin(rot) * s)
+            path.lineTo(cx + cos(rot + 2.3f) * s * 0.8f, cy + sin(rot + 2.3f) * s * 0.8f)
+            path.lineTo(cx + cos(rot + 4.1f) * s * 0.6f, cy + sin(rot + 4.1f) * s * 0.6f)
+            path.close()
+            fill.color = if (rng.chance(0.5f)) Color.argb(150, 20, 18, 18) else Color.argb(170, 235, 240, 245)
+            c.drawPath(path, fill)
+        }
+    }
+
+    /** Spec 007 US5.2: the chunk a monster bit out, with tooth notches and cracks from each tooth. */
+    fun chomp(c: Canvas, outline: FloatArray, x: Float, y: Float, r: Float, rng: Random) {
+        scorch(c, x, y, r * 1.6f, 0.25f)
+        val pts = outline.size / 2
+        val cracks = ArrayList<FloatArray>()
+        for (k in 0 until pts) {
+            if (!rng.chance(0.45f)) continue
+            val px = outline[k * 2]
+            val py = outline[k * 2 + 1]
+            val a = Geo.angle(x, y, px, py) + rng.range(-0.3f, 0.3f)
+            val len = r * rng.range(0.2f, 0.55f)
+            cracks += floatArrayOf(px, py, px + cos(a) * len, py + sin(a) * len)
+        }
+        val cp = polyPath(cracks)
+        shadow.strokeWidth = 2.2f * dp
+        light.strokeWidth = 0.9f * dp
+        c.drawPath(cp, shadow)
+        c.drawPath(cp, light)
+        punch(c, outline, x, y, r, rng)
+    }
+
+    /** Spec 007 US5.3: a bit of trail eaten by acid: a dark etched groove with a sickly green edge. */
+    fun acidTrail(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, w: Float) {
+        stroke.color = Color.argb(70, 170, 230, 40)
+        stroke.strokeWidth = w * 2.6f
+        c.drawLine(x0, y0, x1, y1, stroke)
+        stroke.color = Color.argb(200, 70, 92, 20)
+        stroke.strokeWidth = w * 1.5f
+        c.drawLine(x0, y0, x1, y1, stroke)
+        stroke.color = Color.argb(235, 22, 26, 10)
+        stroke.strokeWidth = w * 0.8f
+        c.drawLine(x0, y0, x1, y1, stroke)
+    }
+
+    /** Spec 007 US5.3: a corroded blot where acid pooled. */
+    fun acidBlot(c: Canvas, x: Float, y: Float, r: Float, rng: Random) {
+        path.rewind()
+        appendPoly(Shapes.blob(x, y, r, 12, 0.7f, 1.15f, rng), true)
+        stroke.color = Color.argb(90, 170, 230, 40)
+        stroke.strokeWidth = r * 0.5f
+        c.drawPath(path, stroke)
+        fill.color = Color.argb(215, 52, 66, 16)
+        c.drawPath(path, fill)
+        fill.color = Color.argb(230, 20, 24, 8)
+        c.drawCircle(x, y, r * 0.45f, fill)
+    }
+
+    /** Spec 007 US5.1: a little white bird dropping. */
+    fun dropping(c: Canvas, x: Float, y: Float, r: Float, rng: Random) {
+        path.rewind()
+        appendPoly(Shapes.splat(x, y, r, rng).outline, true)
+        fill.color = Color.argb(235, 246, 246, 240)
+        c.drawPath(path, fill)
+        stroke.color = Color.argb(120, 150, 150, 140)
+        stroke.strokeWidth = 0.9f * dp
+        c.drawPath(path, stroke)
+        fill.color = Color.argb(200, 120, 118, 110)
+        c.drawCircle(x + r * 0.15f, y + r * 0.1f, r * 0.32f, fill)
+        fill.color = Color.argb(220, 255, 255, 255)
+        c.drawCircle(x - r * 0.3f, y - r * 0.3f, r * 0.2f, fill)
+    }
+
+    /** Spec 007 US5.1: a beak chip: a tiny dark nick. Cracks are drawn by the caller. */
+    fun peck(c: Canvas, x: Float, y: Float, r: Float) {
+        fill.color = Color.argb(200, 20, 18, 18)
+        c.drawCircle(x, y, r, fill)
+        fill.color = Color.argb(160, 255, 255, 255)
+        c.drawCircle(x - r * 0.4f, y - r * 0.4f, r * 0.3f, fill)
+    }
+
+    /** Spec 007 US5.4: where the black hole collapsed: a pinched dark core and spiral cracks. */
+    fun swirl(c: Canvas, x: Float, y: Float, r: Float, arms: List<FloatArray>) {
+        gradientPaint.shader = RadialGradient(
+            x, y, r * 0.5f,
+            intArrayOf(Color.argb(230, 10, 4, 20), Color.argb(120, 40, 16, 70), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.45f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        c.drawCircle(x, y, r * 0.5f, gradientPaint)
+        gradientPaint.shader = null
+        val p = polyPath(arms)
+        shadow.strokeWidth = 3f * dp
+        light.strokeWidth = 1.2f * dp
+        c.drawPath(p, shadow)
+        c.drawPath(p, light)
+        fill.color = Color.argb(255, 4, 2, 8)
+        c.drawCircle(x, y, r * 0.09f, fill)
     }
 
     private fun darker(color: Int, k: Float) = Color.argb(

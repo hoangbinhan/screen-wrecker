@@ -15,7 +15,7 @@ the artifact **play-store-graphics**; the copies in `play/` are the reviewed set
 The five screenshots, in order:
 
 1. Smash your screen / Đập nát màn hình: sledgehammer cracking the home screen.
-2. 15 wild weapons / 15 vũ khí cực chất: gatling gun, flamethrower, laser, rocket crater.
+2. 19 wild weapons / 19 vũ khí cực chất: spreading fire, black hole, monster, birds.
 3. Release the termites / Thả bầy mối: a swarm chewing holes in the screen.
 4. Storms, bombs & meteors / Sấm sét, bom, thiên thạch: storm cloud with a bolt, bouncing bombs, meteor.
 5. One tap, good as new / Một chạm, sạch như mới: the water gun washing damage away, phone stays safe.

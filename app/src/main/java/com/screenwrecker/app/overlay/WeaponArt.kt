@@ -108,6 +108,10 @@ object WeaponArt {
         WeaponId.CLAW -> RectF(-172f, -48f, 6f, 48f)
         WeaponId.FREEZE -> RectF(-182f, -50f, 8f, 54f)
         WeaponId.PAINT -> RectF(-180f, -60f, 8f, 54f)
+        WeaponId.MONSTER -> RectF(-62f, -66f, 62f, 50f)
+        WeaponId.ACID -> RectF(-42f, -62f, 42f, 56f)
+        WeaponId.BLACK_HOLE -> RectF(-60f, -46f, 60f, 46f)
+        WeaponId.BIRDS -> RectF(-58f, -50f, 56f, 40f)
     }
 
     private fun drawDesign(c: Canvas, w: WeaponId) {
@@ -127,6 +131,10 @@ object WeaponArt {
             WeaponId.CLAW -> claw(c)
             WeaponId.FREEZE -> freezeRay(c)
             WeaponId.PAINT -> paintBlaster(c)
+            WeaponId.MONSTER -> monsterIcon(c)
+            WeaponId.ACID -> acidFlask(c)
+            WeaponId.BLACK_HOLE -> blackHoleIcon(c)
+            WeaponId.BIRDS -> birdIcon(c)
         }
     }
 
@@ -564,63 +572,241 @@ object WeaponArt {
         c.restore()
     }
 
+    /**
+     * Spec 007 US2: a cat's paw swiping. Orange tabby forearm with fluffy edges and stripes, the
+     * paw seen from below with pink toe beans, and four curved glossy claws reaching the origin.
+     */
     private fun claw(c: Canvas) {
-        val furDark = 0xFF3B1F86.toInt()
-        c.save()
-        c.translate(-16f, 0f)
-        // shaggy forearm
+        val oldW = line.strokeWidth
+        // fluffy forearm: a soft scalloped edge top and bottom
         val arm = Path().apply {
-            moveTo(-150f, -20f)
-            var x = -150f
-            while (x < -78f) {
-                lineTo(x + 7f, -26f); lineTo(x + 14f, -21f); x += 14f
+            moveTo(-172f, -20f)
+            var x = -172f
+            while (x < -84f) {
+                quadTo(x + 6f, -30f, x + 12f, -23f); x += 12f
             }
-            lineTo(-70f, 22f)
-            x = -78f
-            while (x > -150f) {
-                lineTo(x - 7f, 27f); lineTo(x - 14f, 22f); x -= 14f
+            lineTo(-70f, -26f)
+            lineTo(-70f, 26f)
+            x = -84f
+            while (x > -172f) {
+                quadTo(x - 6f, 32f, x - 12f, 24f); x -= 12f
             }
             close()
         }
-        part(c, arm, 0xFF7446D8.toInt(), furDark)
-        c.restore()
-        // talons first so the toes overlap their roots
-        for (k in -1..1) {
-            val dy = k * 25f
-            val baseX = -44f + kotlin.math.abs(k) * 6f
-            val tipX = if (k == 0) 2f else -6f
-            val tipY = dy * 1.3f
-            val tal = Path().apply {
-                moveTo(baseX, dy - 9f)
-                quadTo(tipX - 8f, dy - 10f + k * 2f, tipX, tipY)
-                quadTo(tipX - 14f, dy + 2f + k * 2f, baseX, dy + 9f)
-                close()
-            }
-            part(c, tal, 0xFFFFFAE6.toInt(), 0xFFC9B486.toInt())
-            shine(c, baseX + 4f, dy - 4f, tipX - 10f, tipY - 3f * (1 - kotlin.math.abs(k)), 1.6f, 170)
+        part(c, arm, 0xFFFFB55E.toInt(), 0xFFC8661E.toInt())
+        // tabby stripes, slightly curved, darker at the top
+        line.color = 0xCC8A3C10.toInt()
+        line.strokeWidth = 6f
+        for (x in floatArrayOf(-158f, -134f, -110f, -88f)) {
+            c.drawPath(Path().apply { moveTo(x - 4f, -24f); quadTo(x + 5f, -12f, x, -2f) }, line)
+            c.drawPath(Path().apply { moveTo(x + 2f, 24f); quadTo(x + 8f, 14f, x + 4f, 7f) }, line)
         }
-        // big paw and three knuckles
-        c.save()
-        c.translate(-16f, 0f)
-        val paw = Path().apply {
-            addOval(-88f, -38f, -22f, 38f, Path.Direction.CW)
-            addCircle(-34f, -25f, 14f, Path.Direction.CW)
-            addCircle(-28f, 0f, 14f, Path.Direction.CW)
-            addCircle(-34f, 25f, 14f, Path.Direction.CW)
-        }
-        part(c, paw, 0xFFA27CF7.toInt(), furDark)
-        // knuckle creases and a shine
-        val oldW = line.strokeWidth
-        line.color = Color.argb(120, 40, 16, 90)
-        line.strokeWidth = 2.5f
-        c.drawLine(-48f, -18f, -44f, -10f, line)
-        c.drawLine(-46f, 6f, -44f, -4f, line)
-        c.drawLine(-48f, 18f, -44f, 12f, line)
         line.color = OUTLINE
         line.strokeWidth = oldW
-        fill.color = Color.argb(90, 255, 255, 255)
-        c.drawOval(-74f, -30f, -50f, -16f, fill)
+        c.drawPath(arm, line)
+        // fur tufts on the edge
+        shine(c, -160f, -18f, -96f, -20f, 3f, 120)
+        // claws: thin crescents from each toe, curving down at the tip
+        val toes = floatArrayOf(-29f, -10f, 10f, 29f)
+        for (ty in toes) {
+            val spread = ty * 0.22f
+            val bx = -30f + kotlin.math.abs(ty) * 0.12f
+            val tipX = 4f - kotlin.math.abs(ty) * 0.22f
+            val tipY = ty + spread + 7f
+            val p = Path().apply {
+                moveTo(bx, ty - 4.5f)
+                quadTo(tipX - 6f, ty - 6f + spread, tipX, tipY)
+                quadTo(tipX - 10f, ty + 1f + spread, bx, ty + 4.5f)
+                close()
+            }
+            part(c, p, 0xFFFFFFFF.toInt(), 0xFFD8CDB8.toInt())
+            shine(c, bx + 3f, ty - 2.5f, tipX - 8f, ty - 2f + spread, 1.4f, 200)
+        }
+        // paw (underside): cream oval plus four toe lobes
+        val paw = Path().apply {
+            addOval(-92f, -36f, -36f, 36f, Path.Direction.CW)
+            for (ty in toes) addCircle(-36f, ty, 11.5f, Path.Direction.CW)
+        }
+        part(c, paw, 0xFFFFF4E4.toInt(), 0xFFE9C9A4.toInt())
+        // pink main pad (three lobes) and toe beans
+        val pad = Path().apply {
+            addOval(-76f, -17f, -52f, 17f, Path.Direction.CW)
+            addCircle(-70f, -11f, 10f, Path.Direction.CW)
+            addCircle(-70f, 11f, 10f, Path.Direction.CW)
+        }
+        part(c, pad, 0xFFFFA9C0.toInt(), 0xFFE27393.toInt(), outline = false)
+        for (ty in toes) {
+            part(c, Path().apply { addOval(-42f, ty - 7f, -29f, ty + 7f, Path.Direction.CW) }, 0xFFFFA9C0.toInt(), 0xFFE27393.toInt(), outline = false)
+            fill.color = Color.argb(150, 255, 255, 255)
+            c.drawOval(-39f, ty - 5f, -34f, ty - 1f, fill)
+        }
+        fill.color = Color.argb(150, 255, 255, 255)
+        c.drawOval(-72f, -12f, -62f, -4f, fill)
+        c.drawPath(paw, line)
+    }
+
+    // ---- spec 007 new weapon icons ----------------------------------------------------------------
+
+    /** A green horned monster head with its mouth wide open. */
+    private fun monsterIcon(c: Canvas) {
+        val oldW = line.strokeWidth
+        // horns
+        for (sx in floatArrayOf(-1f, 1f)) {
+            part(c, poly(sx * 26f, -40f, sx * 46f, -66f, sx * 44f, -36f), 0xFFFFF4D6.toInt(), 0xFFC9B486.toInt())
+        }
+        // head
+        val head = Path().apply { addRoundRect(-58f, -48f, 58f, 46f, 46f, 40f, Path.Direction.CW) }
+        part(c, head, 0xFF86E85A.toInt(), 0xFF2E7A1E.toInt())
+        fill.color = 0x553A7A1E
+        c.drawCircle(-38f, -30f, 6f, fill)
+        c.drawCircle(42f, -22f, 4f, fill)
+        // open mouth
+        val mouth = Path().apply { addOval(-42f, -2f, 42f, 38f, Path.Direction.CW) }
+        flat(c, mouth, 0xFF5A0E18.toInt(), outline = true)
+        fill.color = 0xFFE0607A.toInt()
+        c.drawOval(-22f, 22f, 22f, 36f, fill)
+        // fangs top and bottom
+        for (k in 0..4) {
+            val x = -30f + k * 15f
+            val big = k == 0 || k == 4
+            flat(c, poly(x - 6f, 2f, x, if (big) 18f else 12f, x + 6f, 2f), 0xFFFFFBEA.toInt(), outline = true)
+        }
+        for (k in 0..3) {
+            val x = -22f + k * 15f
+            flat(c, poly(x - 5f, 36f, x, 26f, x + 5f, 36f), 0xFFFFFBEA.toInt(), outline = true)
+        }
+        // angry eyes and brows
+        for (sx in floatArrayOf(-1f, 1f)) {
+            fill.color = 0xFFFFE04A.toInt()
+            c.drawCircle(sx * 22f, -20f, 11f, fill)
+            c.drawCircle(sx * 22f, -20f, 11f, line)
+            fill.color = OUTLINE
+            c.drawOval(sx * 22f - 3f, -28f, sx * 22f + 3f, -12f, fill)
+            fill.color = Color.WHITE
+            c.drawCircle(sx * 22f - 4f, -24f, 2.5f, fill)
+            line.strokeWidth = 5f
+            c.drawLine(sx * 8f, -32f, sx * 34f, -38f, line)
+            line.strokeWidth = oldW
+        }
+        shine(c, -40f, -38f, -16f, -44f, 4f, 120)
+    }
+
+    /** A round glass flask of glowing green acid with bubbles and a drip. */
+    private fun acidFlask(c: Canvas) {
+        // glow behind
+        fill.alpha = 255; fill.shader = RadialGradient(0f, 20f, 56f, 0x8866FF3A.toInt(), 0x0066FF3A, Shader.TileMode.CLAMP)
+        c.drawCircle(0f, 20f, 56f, fill)
+        fill.shader = null
+        val glass = Path().apply {
+            addCircle(0f, 20f, 34f, Path.Direction.CW)
+            addRect(-11f, -44f, 11f, -6f, Path.Direction.CW)
+        }
+        flat(c, glass, 0x55DFF6FF)
+        // liquid: lower part of the bulb
+        val liquid = Path().apply { addCircle(0f, 20f, 31f, Path.Direction.CW) }
+        liquid.op(Path().apply { addRect(-40f, 8f, 40f, 60f, Path.Direction.CW) }, Path.Op.INTERSECT)
+        part(c, liquid, 0xFFB6FF5A.toInt(), 0xFF2FA82A.toInt(), outline = false)
+        // surface ellipse and bubbles
+        fill.color = 0xFFD8FF8A.toInt()
+        c.drawOval(-28f, 5f, 28f, 12f, fill)
+        fill.color = Color.argb(200, 230, 255, 200)
+        c.drawCircle(-10f, 24f, 4f, fill)
+        c.drawCircle(8f, 34f, 3f, fill)
+        c.drawCircle(14f, 18f, 2.5f, fill)
+        c.drawCircle(-2f, -2f, 3f, fill)
+        c.drawCircle(4f, -14f, 2f, fill)
+        c.drawPath(glass, line)
+        // cork
+        part(c, rr(-14f, -60f, 14f, -42f, 4f), 0xFFD9A56A.toInt(), 0xFF8C5A2A.toInt())
+        // glass shine
+        shine(c, -22f, 4f, -24f, 28f, 4f, 170)
+        shine(c, -6f, -38f, -6f, -16f, 3f, 150)
+        // drip running down the side
+        fill.color = 0xFF7BEA3C.toInt()
+        val drip = Path().apply { moveTo(26f, 36f); quadTo(30f, 46f, 32f, 50f); quadTo(26f, 56f, 22f, 50f); close() }
+        c.drawPath(drip, fill)
+    }
+
+    /** A black hole: dark core and a tilted, glowing accretion disc. */
+    private fun blackHoleIcon(c: Canvas) {
+        c.save()
+        c.rotate(-18f)
+        // outer glow
+        fill.alpha = 255; fill.shader = RadialGradient(0f, 0f, 60f, intArrayOf(0x00000000, 0x88B04CFF.toInt(), 0x00B04CFF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawOval(-60f, -40f, 60f, 40f, fill)
+        fill.shader = null
+        // back half of the disc
+        val oldW = line.strokeWidth
+        line.strokeCap = Paint.Cap.ROUND
+        for ((k, col) in listOf(0xFFFF8A2E.toInt(), 0xFFFFD66E.toInt(), 0xFFC26BFF.toInt()).withIndex()) {
+            line.color = col
+            line.strokeWidth = 7f - k * 2f
+            val r = 50f - k * 9f
+            c.drawArc(-r, -r * 0.34f, r, r * 0.34f, 180f, 180f, false, line)
+        }
+        // core with a light ring
+        fill.color = 0xFF050208.toInt()
+        c.drawCircle(0f, 0f, 22f, fill)
+        line.color = 0xFFFFE9B0.toInt()
+        line.strokeWidth = 2.5f
+        c.drawCircle(0f, 0f, 23f, line)
+        // front half of the disc over the core
+        for ((k, col) in listOf(0xFFFF8A2E.toInt(), 0xFFFFD66E.toInt(), 0xFFC26BFF.toInt()).withIndex()) {
+            line.color = col
+            line.strokeWidth = 7f - k * 2f
+            val r = 50f - k * 9f
+            c.drawArc(-r, -r * 0.34f, r, r * 0.34f, 0f, 180f, false, line)
+        }
+        line.color = OUTLINE
+        line.strokeWidth = oldW
         c.restore()
+        // a few stars being pulled in
+        fill.color = Color.WHITE
+        c.drawCircle(-44f, -34f, 2.5f, fill)
+        c.drawCircle(40f, 30f, 2f, fill)
+        c.drawCircle(46f, -28f, 1.8f, fill)
+    }
+
+    /** A little sparrow in flight. */
+    private fun birdIcon(c: Canvas) {
+        val oldW = line.strokeWidth
+        // far wing
+        part(c, Path().apply { moveTo(-6f, -6f); quadTo(-4f, -40f, 18f, -48f); quadTo(18f, -20f, 10f, -4f); close() }, 0xFF8A5A30.toInt(), 0xFF5E3D22.toInt())
+        // tail
+        part(c, poly(-30f, -2f, -56f, -14f, -58f, -2f, -54f, 10f, -30f, 8f), 0xFF7A4E2A.toInt(), 0xFF4A2E18.toInt())
+        // body
+        val body = Path().apply { addOval(-38f, -20f, 22f, 22f, Path.Direction.CW) }
+        part(c, body, 0xFFC08A54.toInt(), 0xFF7A4E2A.toInt(), outline = false)
+        fill.color = 0xFFF5E8CE.toInt()
+        c.drawOval(-18f, -2f, 22f, 22f, fill)
+        c.drawPath(body, line)
+        // head
+        val head = Path().apply { addCircle(26f, -18f, 17f, Path.Direction.CW) }
+        part(c, head, 0xFFB07A48.toInt(), 0xFF7A4E2A.toInt(), outline = false)
+        fill.color = 0xFF7A3E1E.toInt()
+        c.drawArc(9f, -35f, 43f, -1f, 190f, 160f, false, fill)
+        fill.color = 0xFFF5E8CE.toInt()
+        c.drawOval(22f, -16f, 38f, -4f, fill)
+        c.drawPath(head, line)
+        // beak and eye
+        flat(c, poly(40f, -24f, 56f, -18f, 40f, -12f), 0xFFF2A033.toInt(), outline = true)
+        fill.color = OUTLINE
+        c.drawCircle(32f, -22f, 4f, fill)
+        fill.color = Color.WHITE
+        c.drawCircle(33.5f, -23.5f, 1.4f, fill)
+        // near wing raised
+        part(c, Path().apply { moveTo(-20f, -4f); quadTo(-26f, -38f, -4f, -50f); quadTo(4f, -24f, 6f, -2f); close() }, 0xFFA06C3C.toInt(), 0xFF6E4626.toInt())
+        line.color = Color.argb(120, 255, 240, 210)
+        line.strokeWidth = 2.5f
+        c.drawLine(-14f, -14f, 0f, -14f, line)
+        c.drawLine(-16f, -26f, -4f, -28f, line)
+        line.color = OUTLINE
+        line.strokeWidth = oldW
+        // tiny legs tucked
+        line.color = 0xFFD9893A.toInt()
+        c.drawLine(-4f, 22f, -8f, 32f, line)
+        c.drawLine(4f, 22f, 2f, 32f, line)
+        line.color = OUTLINE
     }
 
     private fun freezeRay(c: Canvas) {
@@ -703,7 +889,8 @@ object WeaponArt {
 
     /** Pictures that are tools held in the hand (not bombs, clouds, rocks or bugs). */
     fun isTool(w: WeaponId): Boolean =
-        w != WeaponId.BOMB && w != WeaponId.LIGHTNING && w != WeaponId.TERMITES && w != WeaponId.METEOR
+        w != WeaponId.BOMB && w != WeaponId.LIGHTNING && w != WeaponId.TERMITES && w != WeaponId.METEOR &&
+            w != WeaponId.MONSTER && w != WeaponId.ACID && w != WeaponId.BLACK_HOLE && w != WeaponId.BIRDS
 
     /** Length in design units used to size held pictures. */
     fun designLength(w: WeaponId): Float = bounds(w).width()
@@ -836,7 +1023,8 @@ object WeaponArt {
         // Tools point up-right; the hammer's handle points down-left with the head on top.
         val angle = when (w) {
             WeaponId.HAMMER -> 140f
-            WeaponId.BOMB, WeaponId.LIGHTNING, WeaponId.TERMITES, WeaponId.METEOR -> 0f
+            WeaponId.BOMB, WeaponId.LIGHTNING, WeaponId.TERMITES, WeaponId.METEOR,
+            WeaponId.MONSTER, WeaponId.ACID, WeaponId.BLACK_HOLE, WeaponId.BIRDS -> 0f
             else -> -35f
         }
         val rb = RectF(b)

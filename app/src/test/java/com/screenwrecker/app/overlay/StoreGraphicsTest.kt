@@ -58,14 +58,14 @@ class StoreGraphicsTest {
     private val copy = mapOf(
         "en" to listOf(
             Copy("Smash your screen", "Swing a sledgehammer right over your home screen"),
-            Copy("15 wild weapons", "Gatling gun, flamethrower, laser, chainsaw and more"),
+            Copy("19 wild weapons", "Spreading fire, black hole, monster, birds and more"),
             Copy("Release the termites", "Up to 120 bugs chew holes in your screen"),
             Copy("Storms, bombs & meteors", "Call down lightning and watch bombs bounce"),
             Copy("One tap, good as new", "It's all a show. Your phone stays safe"),
         ),
         "vi" to listOf(
             Copy("Đập nát màn hình", "Vung búa tạ ngay trên màn hình chính"),
-            Copy("15 vũ khí cực chất", "Súng Gatling, phun lửa, laser, cưa máy và nhiều nữa"),
+            Copy("19 vũ khí cực chất", "Lửa cháy lan, hố đen, quái vật, đàn chim và nhiều nữa"),
             Copy("Thả bầy mối", "Tới 120 con mối gặm thủng màn hình"),
             Copy("Sấm sét, bom, thiên thạch", "Gọi sét đánh, thả bom nảy tưng tưng"),
             Copy("Một chạm, sạch như mới", "Chỉ là hiệu ứng, điện thoại vẫn an toàn"),

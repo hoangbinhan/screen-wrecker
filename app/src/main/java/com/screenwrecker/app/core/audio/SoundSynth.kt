@@ -1,5 +1,6 @@
 package com.screenwrecker.app.core.audio
 
+import com.screenwrecker.app.core.geometry.range
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -50,6 +51,15 @@ object SoundSynth {
         RUMBLE(false),
         THUD(false),
         POP(false),
+
+        // spec 007
+        CRACKLE_LOOP(true),
+        CHIRP(false),
+        PECK(false),
+        CHOMP(false),
+        ACID_LOOP(true),
+        VORTEX_LOOP(true),
+        COLLAPSE(false),
     }
 
     fun render(sfx: Sfx): FloatArray {
@@ -84,6 +94,13 @@ object SoundSynth {
             Sfx.RUMBLE -> rumble(rng)
             Sfx.THUD -> thud(rng)
             Sfx.POP -> pop(rng)
+            Sfx.CRACKLE_LOOP -> crackleLoop(rng)
+            Sfx.CHIRP -> chirp(rng)
+            Sfx.PECK -> peck(rng)
+            Sfx.CHOMP -> chomp(rng)
+            Sfx.ACID_LOOP -> acidLoop(rng)
+            Sfx.VORTEX_LOOP -> vortexLoop(rng)
+            Sfx.COLLAPSE -> collapse(rng)
         }
         return normalize(raw, 0.89f)
     }
@@ -586,6 +603,137 @@ object SoundSynth {
             lp += lpCoef(2600f) * (noise(rng) - lp)
             val thump = sin(tau * (260f - 140f * (1f - decay(tt, 0.02f))) * tt) * decay(tt, 0.025f)
             x[i] = (lp * 1.6f * decay(tt, 0.018f) + thump * 0.8f) * attack(tt, 0.6f)
+        }
+        return x
+    }
+
+    // ---- spec 007 ----------------------------------------------------------------------------
+
+    /** Burning glass: a soft low roar under lots of small dry crackles and a few pops. Loopable. */
+    private fun crackleLoop(rng: Random): FloatArray {
+        val x = buf(2.2f)
+        var lo = 0f
+        var hp = 0f
+        var crack = 0f
+        var pop = 0f
+        for (i in x.indices) {
+            val n = noise(rng)
+            lo += lpCoef(380f) * (n - lo)
+            hp += lpCoef(3000f) * (n - hp)
+            if (rng.nextFloat() < 0.0028f) crack = rng.range(0.4f, 1f)
+            crack *= 0.93f
+            if (rng.nextFloat() < 0.00035f) pop = rng.range(0.6f, 1f)
+            pop *= 0.985f
+            x[i] = lo * 1.3f + (n - hp) * crack * 1.4f + lo * pop * 3f
+        }
+        return makeLoopable(x, SAMPLE_RATE / 8)
+    }
+
+    /** A small bird: two quick rising whistles. */
+    private fun chirp(rng: Random): FloatArray {
+        val x = buf(0.26f)
+        var phase = 0f
+        val base = rng.range(2600f, 3200f)
+        for (i in x.indices) {
+            val tt = t(i)
+            val k = if (tt < 0.1f) tt / 0.1f else (tt - 0.13f) / 0.1f
+            val on = tt < 0.1f || (tt > 0.13f && tt < 0.23f)
+            val f = base * (0.85f + 0.4f * k.coerceIn(0f, 1f)) + 300f * sin(tau * 40f * tt)
+            phase += tau * f / SAMPLE_RATE
+            val env = if (on) sin(PI.toFloat() * k.coerceIn(0f, 1f)) else 0f
+            x[i] = sin(phase) * env
+        }
+        return x
+    }
+
+    /** A beak tapping glass: a tiny bright knock. */
+    private fun peck(rng: Random): FloatArray {
+        val x = buf(0.07f)
+        for (i in x.indices) {
+            val tt = t(i)
+            x[i] = (sin(tau * 2400f * tt) * 0.6f + sin(tau * 5100f * tt) * 0.3f) * decay(tt, 0.008f) +
+                noise(rng) * decay(tt, 0.002f) * 0.4f
+        }
+        return x
+    }
+
+    /** A monster bite: a short growl, the clack of teeth and a crunch of glass. */
+    private fun chomp(rng: Random): FloatArray {
+        val x = buf(0.75f)
+        var phase = 0f
+        var lp = 0f
+        var crunch = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val f = 70f + 20f * sin(tau * 5f * tt)
+            phase = (phase + f / SAMPLE_RATE) % 1f
+            lp += lpCoef(600f) * ((phase * 2f - 1f) - lp)
+            val growl = lp * attack(tt, 30f) * decay(tt, 0.22f) * 1.2f
+            val ct = tt - 0.05f
+            val clack = if (ct > 0f) (sin(tau * 1300f * ct) + noise(rng) * 0.8f) * decay(ct, 0.012f) else 0f
+            crunch += lpCoef(2500f) * (noise(rng) - crunch)
+            val cr = if (ct > 0f) crunch * decay(ct, 0.09f) * 2.2f else 0f
+            x[i] = growl + clack + cr
+        }
+        return x
+    }
+
+    /** Acid eating glass: a sharp sizzle with small bubbling pops. Loopable. */
+    private fun acidLoop(rng: Random): FloatArray {
+        val x = buf(1.4f)
+        var lo = 0f
+        var bub = 0f
+        var bf = 600f
+        var bt = 1f
+        for (i in x.indices) {
+            val tt = t(i)
+            val n = noise(rng)
+            lo += lpCoef(2200f) * (n - lo)
+            val sizzle = (n - lo) * (0.7f + 0.3f * sin(tau * 9f * tt))
+            if (rng.nextFloat() < 0.0012f) {
+                bt = 0f
+                bf = rng.range(350f, 900f)
+            }
+            bt += 1f / SAMPLE_RATE
+            bub = sin(tau * bf * (1f + bt * 10f) * bt) * decay(bt, 0.02f)
+            x[i] = sizzle * 0.8f + bub * 0.5f
+        }
+        return makeLoopable(x, SAMPLE_RATE / 10)
+    }
+
+    /** The black hole: a deep wobbling hum with a whistling swirl of air around it. Loopable. */
+    private fun vortexLoop(rng: Random): FloatArray {
+        val x = buf(2f)
+        var bp = 0f
+        var lo = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val hum = sin(tau * 48f * tt) * 0.6f + sin(tau * 72f * tt + sin(tau * 0.5f * tt) * 2f) * 0.3f
+            val n = noise(rng)
+            lo += lpCoef(500f) * (n - lo)
+            bp += lpCoef(1200f) * (n - bp)
+            val swirl = (bp - lo) * (0.5f + 0.5f * sin(tau * 2f * tt)) * 1.6f
+            x[i] = (hum + swirl) * (0.8f + 0.2f * sin(tau * 4f * tt))
+        }
+        return makeLoopable(x, SAMPLE_RATE / 6)
+    }
+
+    /** The black hole collapses: a quick inward suck, then a deep boom. */
+    private fun collapse(rng: Random): FloatArray {
+        val x = buf(1.3f)
+        var lp = 0f
+        var sub = 0f
+        for (i in x.indices) {
+            val tt = t(i)
+            val n = noise(rng)
+            // rising filtered noise for the suck
+            val cutoff = 300f + 4000f * (tt / 0.25f).coerceIn(0f, 1f)
+            lp += lpCoef(cutoff) * (n - lp)
+            val suck = if (tt < 0.25f) lp * (tt / 0.25f) * 1.2f else 0f
+            val bt = tt - 0.25f
+            if (bt > 0f) sub += lpCoef(140f + 1800f * decay(bt, 0.06f)) * (n - sub)
+            val boom = if (bt > 0f) (sub * 3f + sin(tau * (38f + 50f * decay(bt, 0.08f)) * bt)) * decay(bt, 0.35f) * attack(bt, 2f) else 0f
+            x[i] = suck + boom
         }
         return x
     }
