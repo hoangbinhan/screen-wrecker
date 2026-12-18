@@ -21,6 +21,9 @@ import com.screenwrecker.app.core.geometry.Shapes
 import com.screenwrecker.app.core.sim.PKind
 import com.screenwrecker.app.core.sim.ParticleSystem
 import com.screenwrecker.app.core.sim.Termite
+import com.screenwrecker.app.core.sim.Bird
+import com.screenwrecker.app.core.sim.FireField
+import com.screenwrecker.app.core.sim.Vortex
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -419,41 +422,86 @@ class StoreGraphicsTest {
     }
 
     private fun sceneArsenal(s: Screen, lang: String) {
+        // Spec 007: the new arsenal at once: spreading fire, a black hole, the monster, birds.
         val d = s.d
         val rng = Random(5)
-        // a sweep of gatling bullet holes
-        for (k in 0 until 18) {
-            val t = k / 17f
-            val x = s.w * (0.16f + 0.62f * t) + rng.nextFloat() * 18f * d
-            val y = s.h * (0.40f + 0.16f * sin(t * 3.4f)) + rng.nextFloat() * 22f * d
-            s.painter.bulletHole(s.dc, x, y, rng.nextFloat() * 1.2f * d + 5.2f * d, CrackGenerator.generate(x, y, (8f + rng.nextFloat() * 6f) * d, rng, spokes = 3 + rng.nextInt(2), withRings = false))
+        // a short gatling sweep across the top
+        for (k in 0 until 7) {
+            val t = k / 6f
+            val x = s.w * (0.52f + 0.36f * t) + rng.nextFloat() * 14f * d
+            val y = s.h * (0.33f + 0.04f * sin(t * 3.4f)) + rng.nextFloat() * 16f * d
+            s.painter.bulletHole(s.dc, x, y, 5.4f * d, CrackGenerator.generate(x, y, 11f * d, rng, spokes = 4, withRings = false))
         }
-        // flamethrower burn, laser slag, a rocket crater
-        s.painter.scorch(s.dc, s.w * 0.24f, s.h * 0.76f, 80f * d, 1f)
-        s.painter.splat(s.dc, Shapes.splat(s.w * 0.24f, s.h * 0.76f, 14f * d, rng), burnt = true)
-        s.painter.slag(s.dc, s.w * 0.12f, s.h * 0.62f, s.w * 0.4f, s.h * 0.57f, 4.2f * d)
-        s.painter.crack(s.dc, CrackGenerator.generate(s.w * 0.72f, s.h * 0.8f, 120f * d, rng, spokes = 10), 1.8f)
-        s.painter.crater(s.dc, s.w * 0.72f, s.h * 0.8f, 24f * d)
+        // a monster bite already taken out of the glass
+        val bx = s.w * 0.7f
+        val by = s.h * 0.44f
+        s.painter.chomp(s.dc, Shapes.monsterBite(bx, by, 28f * d, 7, rng), bx, by, 28f * d, rng)
+        // the black hole's swirl
+        val vx = s.w * 0.7f
+        val vy = s.h * 0.64f
+        s.painter.swirl(s.dc, vx, vy, 80f * d, Shapes.spiral(vx, vy, 80f * d, 5, rng))
+        // the fire spreading from where the flamethrower hit, scorch behind it
+        val fx0 = s.w * 0.3f
+        val fy0 = s.h * 0.8f
+        s.painter.scorch(s.dc, fx0, fy0, 70f * d, 0.8f)
+        s.painter.dropping(s.dc, s.w * 0.2f, s.h * 0.52f, 4f * d, rng)
         s.c.drawBitmap(s.dmg, 0f, 0f, null)
-        s.fx.drawGlow(s.c, Glow(s.w * 0.72f, s.h * 0.8f, 64f * d, Color.rgb(255, 120, 30), 1500f).apply { ageMs = 120f })
-        s.fx.drawBeam(s.c, s.w * 0.02f, s.h * 0.64f, s.w * 0.4f, s.h * 0.57f, 0L)
-        for (k in 0 until 10) s.ps.spawn(PKind.SPARK, s.w * 0.4f, s.h * 0.57f, (k - 5) * 60f * d, -200f * d, 0.4f, 2.2f * d)
-        // the gatling firing at the end of the sweep
-        val fxp = s.w * 0.46f
-        val fyp = s.h * 0.44f
-        for (k in 0 until 6) {
-            s.ps.spawn(PKind.SHELL, fxp + (60f + k * 14f) * d, fyp + (110f + k * 22f) * d, 0f, 0f, 2f, 3.6f * d, rot = k * 55f)
+
+        val fire = FireField(s.w.toFloat(), s.h.toFloat(), SmashView.FIRE_CELL * d)
+        fire.ignite(fx0, fy0, 22f * d, 1f, rng, null)
+        for (k in 0 until 45) fire.step(50f, rng, null)
+        s.fx.drawFire(s.c, fire, 0L)
+        repeat(5) {
+            repeat(36) {
+                val i = fire.randomBurning(rng)
+                if (i >= 0 && fire.strengthOf(i) > 0.15f) {
+                    val st = fire.strengthOf(i)
+                    s.ps.spawn(PKind.FLAME, fire.cx(i), fire.cy(i), 0f, -(50f + rng.nextFloat() * 70f) * d, 0.3f + rng.nextFloat() * 0.25f, (8f + rng.nextFloat() * 6f) * d * (0.6f + 0.6f * st))
+                }
+            }
+            s.ps.update(0.08f)
         }
-        s.ps.spawn(PKind.FLASH, fxp, fyp, 0f, 0f, 0.3f, 32f * d, rot = 30f)
-        s.ps.update(0.016f)
         s.fx.drawParticles(s.c, s.ps.items)
-        val t = tip(fxp, fyp, -145f, SmashView.standoff(WeaponId.MACHINE_GUN) * 1.5f, d)
         s.ps.items.clear()
-        s.ps.spawn(PKind.FLASH, t[0], t[1], 0f, 0f, 0.3f, 26f * d, rot = 10f)
-        s.ps.update(0.001f)
-        held(s, WeaponId.MACHINE_GUN, fxp, fyp, -145f)
+
+        val v = Vortex(vx, vy)
+        v.strength = 0.85f
+        v.spin = 0.2f
+        s.fx.drawVortex(s.c, v)
+        // termites being pulled into it
+        for (k in 0 until 5) {
+            val a = k * 1.25f
+            val r = (40f + k * 12f) * d
+            s.fxBig.drawTermite(s.c, Termite(vx + cos(a) * r, vy + sin(a) * r * 0.8f, a + 1.9f, 0f, 1000f))
+        }
+
+        val art = CreatureArt(d * 1.3f)
+        val jaws = Chomp(s.w * 0.3f, s.h * 0.45f, 34f * d, 4)
+        jaws.ageMs = Chomp.OPEN_MS * 0.95f
+        art.drawJaws(s.c, jaws)
+        val b1 = Bird(s.w * 0.5f, s.h * 0.55f, s.w * 0.6f, s.h * 0.5f, 4000f)
+        b1.flap = 0.25f
+        art.drawBird(s.c, b1)
+        val b2 = Bird(s.w * 0.18f, s.h * 0.6f, 0f, 0f, 4000f)
+        b2.grounded = true
+        b2.peckAgeMs = 60f
+        art.drawBird(s.c, b2)
+        s.fxBig.drawTermite(s.c, Termite(s.w * 0.1f, s.h * 0.625f, 0.3f, 0f, 1000f))
+        val b3 = Bird(s.w * 0.86f, s.h * 0.22f, s.w * 0.7f, s.h * 0.3f, 4000f)
+        b3.flap = 0.7f
+        b3.facingRight = false
+        art.drawBird(s.c, b3)
+
+        // the flamethrower still firing into the fire
+        val hx = s.w * 0.4f
+        val hy = s.h * 0.76f
+        for (k in 0 until 10) {
+            s.ps.spawn(PKind.FLAME, hx - k * 5f * d, hy + k * 3f * d, 0f, 0f, 0.4f, (10f + k) * d)
+        }
+        s.ps.update(0.02f)
         s.fx.drawParticles(s.c, s.ps.items)
-        bar(s, lang, WeaponId.MACHINE_GUN)
+        held(s, WeaponId.FLAMETHROWER, hx, hy, -150f)
+        bar(s, lang, WeaponId.FLAMETHROWER)
     }
 
     private fun sceneTermites(s: Screen, lang: String) {
@@ -615,7 +663,7 @@ class StoreGraphicsTest {
                 // a few weapons burst out of the frame around the phone
                 val pops = when (i) {
                     0 -> listOf(WeaponId.BOMB to floatArrayOf(975f, 1560f, 250f))
-                    1 -> listOf(WeaponId.FLAMETHROWER to floatArrayOf(115f, 1000f, 260f), WeaponId.CHAINSAW to floatArrayOf(975f, 1620f, 270f))
+                    1 -> listOf(WeaponId.MONSTER to floatArrayOf(112f, 1010f, 230f), WeaponId.BLACK_HOLE to floatArrayOf(980f, 1640f, 250f))
                     2 -> listOf(WeaponId.TERMITES to floatArrayOf(110f, 980f, 220f), WeaponId.TERMITES to floatArrayOf(985f, 1580f, 190f))
                     3 -> listOf(WeaponId.METEOR to floatArrayOf(985f, 395f, 230f), WeaponId.BOMB to floatArrayOf(110f, 1600f, 230f))
                     else -> emptyList()
