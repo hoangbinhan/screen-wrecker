@@ -811,7 +811,6 @@ class SmashView(
         sounds.play(Sfx.EXPLOSION, 1f, rng.range(0.92f, 1.06f))
         haptics.boom()
         killTermitesNear(x, y, 120f * dp, burnt = true)
-        igniteAt(x, y, 50f * dp, 0.6f)
         BirdBrain.scare(birds, x, y, 300f * dp)
         hit(x, y)
         // Chain reaction: nearby bombs go off almost at once.
@@ -853,7 +852,6 @@ class SmashView(
         sounds.play(Sfx.THUNDER, 1f, rng.range(0.9f, 1.12f))
         haptics.pulse(140, 1f, force = true)
         killTermitesNear(x, y, 45f * dp, burnt = true)
-        igniteAt(x, y, 20f * dp, 0.8f)
         BirdBrain.scare(birds, x, y, 260f * dp)
         hit(x, y)
     }
@@ -1094,7 +1092,6 @@ class SmashView(
         sounds.play(Sfx.EXPLOSION, 0.85f, rng.range(1.1f, 1.22f))
         haptics.boom()
         killTermitesNear(x, y, 100f * dp, burnt = true)
-        igniteAt(x, y, 34f * dp, 0.6f)
         BirdBrain.scare(birds, x, y, 260f * dp)
         chainBombs(x, y, 110f * dp)
         hit(x, y)
@@ -1114,7 +1111,6 @@ class SmashView(
         sounds.play(Sfx.EXPLOSION, 1f, rng.range(0.74f, 0.82f))
         haptics.boom()
         killTermitesNear(x, y, 110f * dp, burnt = true)
-        igniteAt(x, y, 46f * dp, 0.7f)
         BirdBrain.scare(birds, x, y, 320f * dp)
         chainBombs(x, y, 140f * dp)
         hit(x, y)

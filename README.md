@@ -12,11 +12,11 @@ notification) and everything disappears. Your real screen is never touched.
 | Sledgehammer | tap | Spider-web crack, dent, flying glass |
 | Gatling gun | hold and drag | Barrels spin up, bullet holes at about 12 per second, muzzle flash, shells bounce silently |
 | Shotgun | tap | Nine pellet holes in a spread, a big muzzle blast, then a pump and a red shell (no shell clink) |
-| Flamethrower | hold and drag | Sets the glass on fire: the fire spreads slowly across the screen, crackles, leaves scorch and dies out by itself. Water and the freeze ray put it out |
+| Flamethrower | hold and drag | Sets the glass on fire: the fire creeps out a little round the flame, crackles, leaves scorch and dies out by itself. Water and the freeze ray put it out. Only the flamethrower starts fires |
 | Bomb | tap (up to 5) | Dropped from above, bounces with a thud, burns its fuse, then a big blast that sets off nearby bombs |
-| Rocket launcher | tap (up to 6 in the air) | A rocket with a smoke trail flies in from a bottom corner and blows a jagged hole with cracks where you tapped; small fires start around it |
+| Rocket launcher | tap (up to 6 in the air) | A rocket with a smoke trail flies in from a bottom corner and blows a jagged hole with cracks where you tapped |
 | Lightning | tap | A dark storm cloud gathers with a rumble, then a moment later drops a bolt: white flash, burn mark |
-| Meteor | tap (up to 4 falling) | A flaming rock falls from the sky, punches a jagged glowing hole and starts fires |
+| Meteor | tap (up to 4 falling) | A flaming rock falls from the sky, punches a jagged glowing hole |
 | Laser | hold and drag | A glowing melt line that cools down to a dark groove |
 | Chainsaw | hold and drag | Ragged cut with sparks; the motor revs while you move |
 | Cat paw | hold and drag | A furry tabby paw with toe beans; four claw scratches follow your finger |

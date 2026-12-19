@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-18
 
-**Status**: Implemented
+**Status**: Implemented (fire toned down and limited to the flamethrower by spec 009)
 
 **Input**: The owner tested v5 and asked (Vietnamese, translated):
 1. The hole left by the rocket launcher or the meteor shows two balls, one grey and one black. It

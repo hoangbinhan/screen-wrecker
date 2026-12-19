@@ -36,8 +36,9 @@ class FireFieldTest {
             f.forEachBurning { x, y, _, _ -> maxReach = maxOf(maxReach, Geo.dist(540f, 1100f, x, y)) }
         }
         assertTrue("it spread: $start -> $peak", peak > start)
-        assertTrue("it went beyond the flame: ${maxReach / dp} dp", maxReach > 40f * dp)
-        assertTrue("it stayed local: ${maxReach / dp} dp", maxReach < 400f * dp)
+        assertTrue("it went beyond the flame: ${maxReach / dp} dp", maxReach > 26f * dp)
+        // spec 009 FR-001: a small patch round the flame, not half the screen
+        assertTrue("it stayed local: ${maxReach / dp} dp", maxReach < 130f * dp)
         assertTrue("it died out by itself, $t ms", f.isEmpty)
     }
 

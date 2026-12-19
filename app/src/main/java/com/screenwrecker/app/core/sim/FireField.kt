@@ -133,7 +133,7 @@ class FireField(val width: Float, val height: Float, val cell: Float) {
             if (h < MIN_SPREAD_HEAT) continue
             // only a fire that has taken hold spreads, and mostly in its first part
             val age = 1f - left[i] / life[i]
-            if (age < 0.08f || age > 0.75f) continue
+            if (age < 0.1f || age > 0.65f) continue
             if (rng.nextFloat() >= SPREAD_PER_S * h * dt) continue
             val c = i % cols
             val r = i / cols
@@ -146,7 +146,7 @@ class FireField(val width: Float, val height: Float, val cell: Float) {
             val j = nr * cols + nc
             if (left[j] > 0f || cool[j] > 0f) continue
             // diagonal neighbours are farther, so they get a little less heat
-            val loss = if (dc != 0 && dr != 0) rng.range(0.78f, 0.9f) else rng.range(0.84f, 0.94f)
+            val loss = if (dc != 0 && dr != 0) rng.range(0.68f, 0.8f) else rng.range(0.76f, 0.88f)
             light(j, h * loss, rng, listener)
         }
         // burn down
@@ -249,9 +249,9 @@ class FireField(val width: Float, val height: Float, val cell: Float) {
     }
 
     companion object {
-        const val MAX_BURNING = 320
-        const val MIN_SPREAD_HEAT = 0.3f
-        const val SPREAD_PER_S = 9f
+        const val MAX_BURNING = 180 // spec 009 FR-001
+        const val MIN_SPREAD_HEAT = 0.33f
+        const val SPREAD_PER_S = 5f // spec 009 FR-001: about a third of the cells of spec 007
         const val BURN_MIN_MS = 900f
         const val BURN_MAX_MS = 1700f
         const val COOL_MS = 2600f
