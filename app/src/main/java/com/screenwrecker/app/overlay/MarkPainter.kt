@@ -424,53 +424,6 @@ class MarkPainter(private val dp: Float) {
         }
     }
 
-    /** Spec 007 US5.2: the chunk a monster bit out, with tooth notches and cracks from each tooth. */
-    fun chomp(c: Canvas, outline: FloatArray, x: Float, y: Float, r: Float, rng: Random) {
-        scorch(c, x, y, r * 1.6f, 0.25f)
-        val pts = outline.size / 2
-        val cracks = ArrayList<FloatArray>()
-        for (k in 0 until pts) {
-            if (!rng.chance(0.45f)) continue
-            val px = outline[k * 2]
-            val py = outline[k * 2 + 1]
-            val a = Geo.angle(x, y, px, py) + rng.range(-0.3f, 0.3f)
-            val len = r * rng.range(0.2f, 0.55f)
-            cracks += floatArrayOf(px, py, px + cos(a) * len, py + sin(a) * len)
-        }
-        val cp = polyPath(cracks)
-        shadow.strokeWidth = 2.2f * dp
-        light.strokeWidth = 0.9f * dp
-        c.drawPath(cp, shadow)
-        c.drawPath(cp, light)
-        punch(c, outline, x, y, r, rng)
-    }
-
-    /** Spec 007 US5.3: a bit of trail eaten by acid: a dark etched groove with a sickly green edge. */
-    fun acidTrail(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, w: Float) {
-        stroke.color = Color.argb(70, 170, 230, 40)
-        stroke.strokeWidth = w * 2.6f
-        c.drawLine(x0, y0, x1, y1, stroke)
-        stroke.color = Color.argb(200, 70, 92, 20)
-        stroke.strokeWidth = w * 1.5f
-        c.drawLine(x0, y0, x1, y1, stroke)
-        stroke.color = Color.argb(235, 22, 26, 10)
-        stroke.strokeWidth = w * 0.8f
-        c.drawLine(x0, y0, x1, y1, stroke)
-    }
-
-    /** Spec 007 US5.3: a corroded blot where acid pooled. */
-    fun acidBlot(c: Canvas, x: Float, y: Float, r: Float, rng: Random) {
-        path.rewind()
-        appendPoly(Shapes.blob(x, y, r, 12, 0.7f, 1.15f, rng), true)
-        stroke.color = Color.argb(90, 170, 230, 40)
-        stroke.strokeWidth = r * 0.5f
-        c.drawPath(path, stroke)
-        fill.color = Color.argb(215, 52, 66, 16)
-        c.drawPath(path, fill)
-        fill.color = Color.argb(230, 20, 24, 8)
-        c.drawCircle(x, y, r * 0.45f, fill)
-    }
-
     /** Spec 007 US5.1: a little white bird dropping. */
     fun dropping(c: Canvas, x: Float, y: Float, r: Float, rng: Random) {
         path.rewind()

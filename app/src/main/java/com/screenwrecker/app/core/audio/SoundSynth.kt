@@ -56,8 +56,6 @@ object SoundSynth {
         CRACKLE_LOOP(true),
         CHIRP(false),
         PECK(false),
-        CHOMP(false),
-        ACID_LOOP(true),
         VORTEX_LOOP(true),
         COLLAPSE(false),
     }
@@ -97,8 +95,6 @@ object SoundSynth {
             Sfx.CRACKLE_LOOP -> crackleLoop(rng)
             Sfx.CHIRP -> chirp(rng)
             Sfx.PECK -> peck(rng)
-            Sfx.CHOMP -> chomp(rng)
-            Sfx.ACID_LOOP -> acidLoop(rng)
             Sfx.VORTEX_LOOP -> vortexLoop(rng)
             Sfx.COLLAPSE -> collapse(rng)
         }
@@ -655,50 +651,6 @@ object SoundSynth {
                 noise(rng) * decay(tt, 0.002f) * 0.4f
         }
         return x
-    }
-
-    /** A monster bite: a short growl, the clack of teeth and a crunch of glass. */
-    private fun chomp(rng: Random): FloatArray {
-        val x = buf(0.75f)
-        var phase = 0f
-        var lp = 0f
-        var crunch = 0f
-        for (i in x.indices) {
-            val tt = t(i)
-            val f = 70f + 20f * sin(tau * 5f * tt)
-            phase = (phase + f / SAMPLE_RATE) % 1f
-            lp += lpCoef(600f) * ((phase * 2f - 1f) - lp)
-            val growl = lp * attack(tt, 30f) * decay(tt, 0.22f) * 1.2f
-            val ct = tt - 0.05f
-            val clack = if (ct > 0f) (sin(tau * 1300f * ct) + noise(rng) * 0.8f) * decay(ct, 0.012f) else 0f
-            crunch += lpCoef(2500f) * (noise(rng) - crunch)
-            val cr = if (ct > 0f) crunch * decay(ct, 0.09f) * 2.2f else 0f
-            x[i] = growl + clack + cr
-        }
-        return x
-    }
-
-    /** Acid eating glass: a sharp sizzle with small bubbling pops. Loopable. */
-    private fun acidLoop(rng: Random): FloatArray {
-        val x = buf(1.4f)
-        var lo = 0f
-        var bub = 0f
-        var bf = 600f
-        var bt = 1f
-        for (i in x.indices) {
-            val tt = t(i)
-            val n = noise(rng)
-            lo += lpCoef(2200f) * (n - lo)
-            val sizzle = (n - lo) * (0.7f + 0.3f * sin(tau * 9f * tt))
-            if (rng.nextFloat() < 0.0012f) {
-                bt = 0f
-                bf = rng.range(350f, 900f)
-            }
-            bt += 1f / SAMPLE_RATE
-            bub = sin(tau * bf * (1f + bt * 10f) * bt) * decay(bt, 0.02f)
-            x[i] = sizzle * 0.8f + bub * 0.5f
-        }
-        return makeLoopable(x, SAMPLE_RATE / 10)
     }
 
     /** The black hole: a deep wobbling hum with a whistling swirl of air around it. Loopable. */

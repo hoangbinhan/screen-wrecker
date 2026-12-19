@@ -20,17 +20,15 @@ notification) and everything disappears. Your real screen is never touched.
 | Laser | hold and drag | A glowing melt line that cools down to a dark groove |
 | Chainsaw | hold and drag | Ragged cut with sparks; the motor revs while you move |
 | Cat paw | hold and drag | A furry tabby paw with toe beans; four claw scratches follow your finger |
-| Monster | tap (up to 3) | A green monster pops up, snaps its jaws and bites a toothy hole out of the screen |
 | Freeze ray | hold and drag | Frost and ice crystals spread over the glass; freezes bombs, cools laser lines, shatters termites |
 | Paint blaster | tap or hold | Fires paintballs that fly to your finger and splat with drips; every shot is a new random colour |
-| Acid | hold and drag | Green drops drip and run down the glass, eating a trail and fizzing |
 | Black hole | hold and drag | A swirling hole that pulls in termites, birds and bombs; let go and it collapses with a burst |
 | Termites | tap, hold for more | A swarm of 10 (up to 120 in all) that keeps chewing holes until you kill it: tap a termite, or hit it with any weapon; hold the finger down to keep hatching more |
 | Flock of birds | tap (up to 12) | Birds fly in, hunt termites and eat them, peck the glass and leave droppings; any loud weapon scares them away |
 | Water gun | hold and drag | Washes any damage away where you spray (paint and frost too), cools laser lines, defuses bombs, drowns termites |
 
 Every weapon is drawn in colour on the bar and in your hand: the hammer swings down, the guns and
-tools point at your finger while you hold, and flip sides only when they reach the edge of the screen. Swipe the weapon row sideways to see all 19. Every
+tools point at your finger while you hold, and flip sides only when they reach the edge of the screen. Swipe the weapon row sideways to see all 17. Every
 weapon kills termites. Nothing shakes the layer: big hits use flashes, shockwave rings and
 vibration instead, so the effects stay on the glass.
 

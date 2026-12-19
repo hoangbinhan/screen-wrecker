@@ -108,8 +108,6 @@ object WeaponArt {
         WeaponId.CLAW -> RectF(-172f, -48f, 6f, 48f)
         WeaponId.FREEZE -> RectF(-182f, -50f, 8f, 54f)
         WeaponId.PAINT -> RectF(-180f, -60f, 8f, 54f)
-        WeaponId.MONSTER -> RectF(-62f, -66f, 62f, 50f)
-        WeaponId.ACID -> RectF(-42f, -62f, 42f, 56f)
         WeaponId.BLACK_HOLE -> RectF(-60f, -46f, 60f, 46f)
         WeaponId.BIRDS -> RectF(-58f, -50f, 56f, 40f)
     }
@@ -131,8 +129,6 @@ object WeaponArt {
             WeaponId.CLAW -> claw(c)
             WeaponId.FREEZE -> freezeRay(c)
             WeaponId.PAINT -> paintBlaster(c)
-            WeaponId.MONSTER -> monsterIcon(c)
-            WeaponId.ACID -> acidFlask(c)
             WeaponId.BLACK_HOLE -> blackHoleIcon(c)
             WeaponId.BIRDS -> birdIcon(c)
         }
@@ -647,86 +643,6 @@ object WeaponArt {
 
     // ---- spec 007 new weapon icons ----------------------------------------------------------------
 
-    /** A green horned monster head with its mouth wide open. */
-    private fun monsterIcon(c: Canvas) {
-        val oldW = line.strokeWidth
-        // horns
-        for (sx in floatArrayOf(-1f, 1f)) {
-            part(c, poly(sx * 26f, -40f, sx * 46f, -66f, sx * 44f, -36f), 0xFFFFF4D6.toInt(), 0xFFC9B486.toInt())
-        }
-        // head
-        val head = Path().apply { addRoundRect(-58f, -48f, 58f, 46f, 46f, 40f, Path.Direction.CW) }
-        part(c, head, 0xFF86E85A.toInt(), 0xFF2E7A1E.toInt())
-        fill.color = 0x553A7A1E
-        c.drawCircle(-38f, -30f, 6f, fill)
-        c.drawCircle(42f, -22f, 4f, fill)
-        // open mouth
-        val mouth = Path().apply { addOval(-42f, -2f, 42f, 38f, Path.Direction.CW) }
-        flat(c, mouth, 0xFF5A0E18.toInt(), outline = true)
-        fill.color = 0xFFE0607A.toInt()
-        c.drawOval(-22f, 22f, 22f, 36f, fill)
-        // fangs top and bottom
-        for (k in 0..4) {
-            val x = -30f + k * 15f
-            val big = k == 0 || k == 4
-            flat(c, poly(x - 6f, 2f, x, if (big) 18f else 12f, x + 6f, 2f), 0xFFFFFBEA.toInt(), outline = true)
-        }
-        for (k in 0..3) {
-            val x = -22f + k * 15f
-            flat(c, poly(x - 5f, 36f, x, 26f, x + 5f, 36f), 0xFFFFFBEA.toInt(), outline = true)
-        }
-        // angry eyes and brows
-        for (sx in floatArrayOf(-1f, 1f)) {
-            fill.color = 0xFFFFE04A.toInt()
-            c.drawCircle(sx * 22f, -20f, 11f, fill)
-            c.drawCircle(sx * 22f, -20f, 11f, line)
-            fill.color = OUTLINE
-            c.drawOval(sx * 22f - 3f, -28f, sx * 22f + 3f, -12f, fill)
-            fill.color = Color.WHITE
-            c.drawCircle(sx * 22f - 4f, -24f, 2.5f, fill)
-            line.strokeWidth = 5f
-            c.drawLine(sx * 8f, -32f, sx * 34f, -38f, line)
-            line.strokeWidth = oldW
-        }
-        shine(c, -40f, -38f, -16f, -44f, 4f, 120)
-    }
-
-    /** A round glass flask of glowing green acid with bubbles and a drip. */
-    private fun acidFlask(c: Canvas) {
-        // glow behind
-        fill.alpha = 255; fill.shader = RadialGradient(0f, 20f, 56f, 0x8866FF3A.toInt(), 0x0066FF3A, Shader.TileMode.CLAMP)
-        c.drawCircle(0f, 20f, 56f, fill)
-        fill.shader = null
-        val glass = Path().apply {
-            addCircle(0f, 20f, 34f, Path.Direction.CW)
-            addRect(-11f, -44f, 11f, -6f, Path.Direction.CW)
-        }
-        flat(c, glass, 0x55DFF6FF)
-        // liquid: lower part of the bulb
-        val liquid = Path().apply { addCircle(0f, 20f, 31f, Path.Direction.CW) }
-        liquid.op(Path().apply { addRect(-40f, 8f, 40f, 60f, Path.Direction.CW) }, Path.Op.INTERSECT)
-        part(c, liquid, 0xFFB6FF5A.toInt(), 0xFF2FA82A.toInt(), outline = false)
-        // surface ellipse and bubbles
-        fill.color = 0xFFD8FF8A.toInt()
-        c.drawOval(-28f, 5f, 28f, 12f, fill)
-        fill.color = Color.argb(200, 230, 255, 200)
-        c.drawCircle(-10f, 24f, 4f, fill)
-        c.drawCircle(8f, 34f, 3f, fill)
-        c.drawCircle(14f, 18f, 2.5f, fill)
-        c.drawCircle(-2f, -2f, 3f, fill)
-        c.drawCircle(4f, -14f, 2f, fill)
-        c.drawPath(glass, line)
-        // cork
-        part(c, rr(-14f, -60f, 14f, -42f, 4f), 0xFFD9A56A.toInt(), 0xFF8C5A2A.toInt())
-        // glass shine
-        shine(c, -22f, 4f, -24f, 28f, 4f, 170)
-        shine(c, -6f, -38f, -6f, -16f, 3f, 150)
-        // drip running down the side
-        fill.color = 0xFF7BEA3C.toInt()
-        val drip = Path().apply { moveTo(26f, 36f); quadTo(30f, 46f, 32f, 50f); quadTo(26f, 56f, 22f, 50f); close() }
-        c.drawPath(drip, fill)
-    }
-
     /** A black hole: dark core and a tilted, glowing accretion disc. */
     private fun blackHoleIcon(c: Canvas) {
         c.save()
@@ -890,7 +806,7 @@ object WeaponArt {
     /** Pictures that are tools held in the hand (not bombs, clouds, rocks or bugs). */
     fun isTool(w: WeaponId): Boolean =
         w != WeaponId.BOMB && w != WeaponId.LIGHTNING && w != WeaponId.TERMITES && w != WeaponId.METEOR &&
-            w != WeaponId.MONSTER && w != WeaponId.ACID && w != WeaponId.BLACK_HOLE && w != WeaponId.BIRDS
+            w != WeaponId.BLACK_HOLE && w != WeaponId.BIRDS
 
     /** Length in design units used to size held pictures. */
     fun designLength(w: WeaponId): Float = bounds(w).width()
@@ -1024,7 +940,7 @@ object WeaponArt {
         val angle = when (w) {
             WeaponId.HAMMER -> 140f
             WeaponId.BOMB, WeaponId.LIGHTNING, WeaponId.TERMITES, WeaponId.METEOR,
-            WeaponId.MONSTER, WeaponId.ACID, WeaponId.BLACK_HOLE, WeaponId.BIRDS -> 0f
+            WeaponId.BLACK_HOLE, WeaponId.BIRDS -> 0f
             else -> -35f
         }
         val rb = RectF(b)

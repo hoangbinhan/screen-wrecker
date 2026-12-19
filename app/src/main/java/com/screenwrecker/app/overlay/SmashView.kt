@@ -25,8 +25,6 @@ import com.screenwrecker.app.core.geometry.Shapes
 import com.screenwrecker.app.core.geometry.chance
 import com.screenwrecker.app.core.geometry.gauss
 import com.screenwrecker.app.core.geometry.range
-import com.screenwrecker.app.core.sim.AcidDrop
-import com.screenwrecker.app.core.sim.AcidFlow
 import com.screenwrecker.app.core.sim.Bird
 import com.screenwrecker.app.core.sim.BirdBrain
 import com.screenwrecker.app.core.sim.BirdEvent
@@ -92,13 +90,11 @@ class SmashView(
     private val glows = ArrayList<Glow>()
     private val paintballs = ArrayList<PaintShot>()
 
-    // spec 007: spreading fire, birds, monster bites, acid drops and the black hole
+    // spec 007: spreading fire, birds and the black hole (monster and acid removed in spec 009)
     private var fire: FireField? = null
     private var fireStream = 0
     private var fireVol = 0f
     private val birds = ArrayList<Bird>()
-    private val chomps = ArrayList<Chomp>()
-    private val acidDrops = ArrayList<AcidDrop>()
     private var vortex: Vortex? = null
     private val creatures = CreatureArt(dp)
     private val pullOut = FloatArray(2)
@@ -225,7 +221,7 @@ class SmashView(
             hotLines.isNotEmpty() || shockwaves.isNotEmpty() || flashAlpha > 0f ||
             cleanFadeMs >= 0f || swings.isNotEmpty() || clouds.isNotEmpty() || heldAlpha > 0f || recoilMs > 0f || spinSpeed > 0f ||
             rockets.isNotEmpty() || meteors.isNotEmpty() || glows.isNotEmpty() || paintballs.isNotEmpty() ||
-            fire?.isEmpty == false || birds.isNotEmpty() || chomps.isNotEmpty() || acidDrops.isNotEmpty() || vortex != null
+            fire?.isEmpty == false || birds.isNotEmpty() || vortex != null
 
     override fun onDraw(canvas: Canvas) {
         if (hidden) {
@@ -245,14 +241,12 @@ class SmashView(
         for (h in hotLines) fx.drawHotLine(canvas, h, LASER_COOL_MS)
         for (g in glows) fx.drawGlow(canvas, g)
         fire?.let { fx.drawFire(canvas, it, now) }
-        for (d in acidDrops) fx.drawAcidDrop(canvas, d)
         for (t in termites) fx.drawTermite(canvas, t)
         for (b in bombs) fx.drawBomb(canvas, b, now)
         fx.drawParticles(canvas, particles.items)
         vortex?.let { fx.drawVortex(canvas, it) }
         for (b in birds) creatures.drawBird(canvas, b)
         for (s in shockwaves) fx.drawShockwave(canvas, s, SHOCK_MS)
-        for (ch in chomps) creatures.drawJaws(canvas, ch)
         for (b in bolts) fx.drawBolt(canvas, b)
         for (r in rockets) fx.drawRocket(canvas, r, now)
         for (m in meteors) fx.drawMeteor(canvas, m, now)
@@ -342,8 +336,6 @@ class SmashView(
 
         stepFire(dtMs)
         stepBirds(dtMs)
-        stepChomps(dtMs)
-        stepAcid(dtMs)
         stepVortex(dtMs)
 
         i = bolts.size - 1
@@ -557,11 +549,6 @@ class SmashView(
                 holdFire(now)
             }
             WeaponId.PAINT -> holdFire(now)
-            WeaponId.MONSTER -> summonMonster(x, y)
-            WeaponId.ACID -> {
-                startLoop(Sfx.ACID_LOOP, 0.5f)
-                holdFire(now)
-            }
             WeaponId.BLACK_HOLE -> {
                 startLoop(Sfx.VORTEX_LOOP, 0.6f)
                 vortex = Vortex(x, y)
@@ -644,7 +631,6 @@ class SmashView(
             WeaponId.WATER_GUN -> water(fingerX, fingerY, now)
             WeaponId.FREEZE -> freeze(fingerX, fingerY, now)
             WeaponId.PAINT -> firePaintball(fingerX, fingerY, now)
-            WeaponId.ACID -> acid(fingerX, fingerY, now)
             WeaponId.BLACK_HOLE -> vortex?.let { if (rng.chance(0.12f)) haptics.pulse(25, 0.2f + 0.5f * it.strength) }
             WeaponId.TERMITES -> if (hatching && now - downMs > HATCH_AFTER_MS) hatchOne(fingerX, fingerY)
             else -> {}
@@ -1643,7 +1629,7 @@ class SmashView(
         pendingHits++
     }
 
-    /** Feathers fly when a bird is caught by the monster or the black hole. */
+    /** Feathers fly when a bird is caught by the black hole. */
     private fun featherPuff(x: Float, y: Float, n: Int) {
         repeat(n) {
             val a = rng.nextFloat() * Geo.TAU
@@ -1652,113 +1638,6 @@ class SmashView(
                 PKind.FEATHER, x, y, cos(a) * sp, sin(a) * sp - 60f * dp, rng.range(1.2f, 2f), rng.range(4f, 6f) * dp,
                 rot = rng.range(0f, 360f), spin = rng.range(-200f, 200f), variant = rng.nextInt(2),
             )
-        }
-    }
-
-    // ---- spec 007: monster -----------------------------------------------------------------------
-
-    private fun summonMonster(x: Float, y: Float) {
-        if (chomps.size >= Limits.MAX_CHOMPS) {
-            val old = chomps.removeAt(0)
-            if (!old.bitten) monsterBite(old)
-        }
-        chomps += Chomp(x, y, rng.range(42f, 50f) * dp, rng.nextInt())
-        sounds.play(Sfx.GROWL, 0.7f, rng.range(0.75f, 0.9f))
-        haptics.pulse(30, 0.5f, force = true)
-        damageCanvas?.let { painter.crack(it, CrackGenerator.generate(x, y, rng.range(40f, 60f) * dp, rng, spokes = 6, withRings = false), 0.7f) }
-    }
-
-    private fun stepChomps(dtMs: Float) {
-        var i = chomps.size - 1
-        while (i >= 0) {
-            val ch = chomps[i]
-            ch.ageMs += dtMs
-            if (!ch.bitten && ch.ageMs >= Chomp.BITE_AT) monsterBite(ch)
-            if (ch.ageMs >= Chomp.TOTAL_MS) chomps.removeAt(i)
-            i--
-        }
-    }
-
-    /** The jaws snap shut: a toothed chunk is bitten out and everything in it is eaten. */
-    private fun monsterBite(ch: Chomp) {
-        ch.bitten = true
-        val x = ch.x
-        val y = ch.y
-        val r = ch.r * 0.8f
-        damageCanvas?.let { c ->
-            painter.crack(c, CrackGenerator.generate(x, y, r * 2.6f, rng, spokes = 8 + rng.nextInt(3)), 1f)
-            painter.chomp(c, Shapes.monsterBite(x, y, r, 5, rng), x, y, r, rng)
-        }
-        repeat(14) {
-            val a = rng.nextFloat() * Geo.TAU
-            val s = rng.range(160f, 420f) * dp
-            particles.spawn(
-                PKind.SHARD, x + cos(a) * r, y + sin(a) * r * 0.6f, cos(a) * s, sin(a) * s - 180f * dp, rng.range(0.6f, 1.1f), rng.range(2f, 4f) * dp,
-                rot = rng.range(0f, 360f), spin = rng.range(-720f, 720f), variant = rng.nextInt(3),
-            )
-        }
-        // eat what is in the mouth
-        killTermitesNear(x, y, r * 1.1f, burnt = false)
-        var i = birds.size - 1
-        while (i >= 0) {
-            val b = birds[i]
-            if (Geo.dist(x, y, b.x, b.y) < r * 1.2f) {
-                birds.removeAt(i)
-                featherPuff(b.x, b.y, 8)
-            }
-            i--
-        }
-        i = bombs.size - 1
-        while (i >= 0) {
-            if (Geo.dist(x, y, bombs[i].x, bombs[i].y) < r) {
-                bombs.removeAt(i)
-                sounds.play(Sfx.THUD, 0.8f, 0.7f, minGapMs = 60)
-            }
-            i--
-        }
-        extinguishAt(x, y, r)
-        BirdBrain.scare(birds, x, y, 220f * dp)
-        shockwaves += Shockwave(x, y, 120f * dp)
-        sounds.play(Sfx.CHOMP, 1f, rng.range(0.9f, 1.08f))
-        haptics.boom()
-        hit(x, y)
-    }
-
-    // ---- spec 007: acid --------------------------------------------------------------------------
-
-    /** Held acid: a blot eats in under the finger and drops run down from it. */
-    private fun acid(x: Float, y: Float, now: Long) {
-        damageCanvas?.let { painter.acidBlot(it, x + rng.gauss() * 3f * dp, y + rng.gauss() * 3f * dp, rng.range(5f, 9f) * dp, rng) }
-        val n = if (rng.chance(0.4f)) 2 else 1
-        repeat(n) {
-            if (acidDrops.size < Limits.MAX_ACID_DROPS) acidDrops += AcidFlow.spawn(x + rng.gauss() * 6f * dp, y + rng.range(2f, 6f) * dp, dp, rng)
-        }
-        repeat(2) {
-            particles.spawn(PKind.BUBBLE, x + rng.gauss() * 6f * dp, y + rng.gauss() * 4f * dp, rng.gauss() * 15f * dp, -rng.range(10f, 40f) * dp, rng.range(0.4f, 0.8f), rng.range(1.5f, 3f) * dp)
-        }
-        if (rng.chance(0.25f)) particles.spawn(PKind.STEAM, x, y, rng.gauss() * 10f * dp, -rng.range(20f, 50f) * dp, 1f, rng.range(8f, 14f) * dp)
-        killTermitesNear(x, y, 14f * dp, burnt = false)
-        haptics.pulse(12, 0.15f)
-        streamHit(now, x, y)
-    }
-
-    private fun stepAcid(dtMs: Float) {
-        if (acidDrops.isEmpty()) return
-        val c = damageCanvas
-        var i = acidDrops.size - 1
-        while (i >= 0) {
-            val d = acidDrops[i]
-            val alive = AcidFlow.step(d, dtMs, dp, particles.floorY)
-            if (c != null && (d.x != d.prevX || d.y != d.prevY)) painter.acidTrail(c, d.prevX, d.prevY, d.x, d.y, d.size * (0.45f + 0.55f * d.strength))
-            if (termites.isNotEmpty()) killTermitesOnSegment(d.prevX, d.prevY, d.x, d.y, 8f * dp, burnt = false)
-            if (rng.chance(0.06f)) particles.spawn(PKind.BUBBLE, d.x, d.y, rng.gauss() * 10f * dp, -rng.range(10f, 30f) * dp, 0.5f, rng.range(1.2f, 2.2f) * dp)
-            if (!alive) {
-                acidDrops.removeAt(i)
-                if (c != null) painter.acidBlot(c, d.x, d.y, d.size * 1.7f, rng)
-                particles.spawn(PKind.STEAM, d.x, d.y, 0f, -rng.range(20f, 40f) * dp, 0.9f, rng.range(8f, 12f) * dp)
-                sounds.play(Sfx.FIZZ, 0.3f, rng.range(1.2f, 1.5f), minGapMs = 220)
-            }
-            i--
         }
     }
 
@@ -1942,8 +1821,6 @@ class SmashView(
         fire?.clear()
         stopCrackle()
         birds.clear()
-        chomps.clear()
-        acidDrops.clear()
         vortex = null
         cleanFadeMs = CLEAN_MS
         sounds.play(Sfx.WHOOSH, 0.8f)

@@ -2,7 +2,6 @@ package com.screenwrecker.app.core
 
 import com.screenwrecker.app.core.geometry.Geo
 import com.screenwrecker.app.core.geometry.Shapes
-import com.screenwrecker.app.core.sim.AcidFlow
 import com.screenwrecker.app.core.sim.BirdBrain
 import com.screenwrecker.app.core.sim.BirdEvent
 import com.screenwrecker.app.core.sim.FireField
@@ -15,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
-/** Spec 007: spreading fire, birds, acid, black hole and the new shapes. */
+/** Spec 007: spreading fire, birds, black hole and the new shapes (acid and monster removed in spec 009). */
 class FireFieldTest {
     private val dp = 3f
 
@@ -111,30 +110,6 @@ class BirdTest {
     }
 }
 
-class AcidTest {
-    @Test fun dropRunsDownAndStops() {
-        val dp = 3f
-        val d = AcidFlow.spawn(300f, 300f, dp, Random(4))
-        var t = 0f
-        var alive = true
-        while (alive && t < 20000f) {
-            alive = AcidFlow.step(d, 16f, dp, 2200f)
-            assertTrue(d.y >= d.prevY)
-            t += 16f
-        }
-        assertFalse(alive)
-        assertTrue(d.y > 300f + 60f * dp)
-        assertTrue(Math.abs(d.x - 300f) < 8f * dp)
-    }
-
-    @Test fun dropStopsAtTheFloor() {
-        val d = AcidFlow.spawn(300f, 2190f, 3f, Random(1))
-        var alive = true
-        repeat(200) { if (alive) alive = AcidFlow.step(d, 16f, 3f, 2200f) }
-        assertFalse(alive)
-    }
-}
-
 class VortexTest {
     private val dp = 3f
 
@@ -180,12 +155,6 @@ class Spec007ShapesTest {
             assertTrue(p.size >= 30 && p.size % 2 == 0)
             for (k in 0 until p.size / 2) assertTrue(Geo.dist(100f, 100f, p[k * 2], p[k * 2 + 1]) < 30f * 1.6f)
         }
-    }
-
-    @Test fun monsterBiteHasTeeth() {
-        val p = Shapes.monsterBite(0f, 0f, 40f, 5, Random(1))
-        assertTrue(p.size >= 20 && p.size % 2 == 0)
-        for (k in 0 until p.size / 2) assertTrue(Geo.dist(0f, 0f, p[k * 2], p[k * 2 + 1]) < 40f * 1.5f)
     }
 
     @Test fun spiralArms() {

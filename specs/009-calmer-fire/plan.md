@@ -6,3 +6,6 @@
 - FR-002: `overlay/SmashView.kt`: remove the `igniteAt` calls from explode (bombs), rocketBlast,
   meteorImpact and strike (lightning). The flamethrower's own calls stay.
 - Tests: `Spec007Tests.FireFieldTest` now expects the fire to stay within 130 dp.
+- FR-004: delete WeaponId.MONSTER and ACID, core/sim/Acid.kt, Chomp and drawJaws, monsterBite,
+  chomp/acid marks, drawAcidDrop, Sfx.CHOMP and ACID_LOOP, their icons, tile colours, names and
+  strings; store screenshot 2 shows a rocket hole in place of the bite; copy says 17 weapons.

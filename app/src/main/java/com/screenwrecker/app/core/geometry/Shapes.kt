@@ -96,32 +96,6 @@ object Shapes {
         return out
     }
 
-    /**
-     * Spec 007: a monster bite. A wide oval taken out of the glass whose top and bottom edges are
-     * rows of sharp tooth notches. [teeth] per jaw.
-     */
-    fun monsterBite(cx: Float, cy: Float, r: Float, teeth: Int, rng: Random): FloatArray {
-        val n = teeth * 2
-        val pts = ArrayList<Float>(n * 4 + 8)
-        val rx = r * 1.3f
-        val ry = r * 0.85f
-        // upper jaw: from the left corner over the top to the right corner
-        for (i in 0..n) {
-            val a = Math.PI.toFloat() + i * Math.PI.toFloat() / n
-            val f = if (i % 2 == 1) rng.range(0.72f, 0.82f) else rng.range(0.97f, 1.05f)
-            pts += cx + cos(a) * rx * (if (i == 0 || i == n) 1f else f)
-            pts += cy + sin(a) * ry * f
-        }
-        // lower jaw: back along the bottom
-        for (i in 1 until n) {
-            val a = i * Math.PI.toFloat() / n
-            val f = if (i % 2 == 1) rng.range(0.72f, 0.82f) else rng.range(0.97f, 1.05f)
-            pts += cx + cos(a) * rx * f
-            pts += cy + sin(a) * ry * f
-        }
-        return pts.toFloatArray()
-    }
-
     /** Spec 007: [arms] spiral cracks winding out from (cx, cy) to [r], as polylines. */
     fun spiral(cx: Float, cy: Float, r: Float, arms: Int, rng: Random): List<FloatArray> {
         val out = ArrayList<FloatArray>(arms)

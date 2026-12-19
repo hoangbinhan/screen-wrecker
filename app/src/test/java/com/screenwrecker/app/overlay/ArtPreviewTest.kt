@@ -13,7 +13,6 @@ import com.screenwrecker.app.core.geometry.Shapes
 import com.screenwrecker.app.core.sim.PKind
 import com.screenwrecker.app.core.sim.ParticleSystem
 import com.screenwrecker.app.core.sim.Termite
-import com.screenwrecker.app.core.sim.AcidDrop
 import com.screenwrecker.app.core.sim.Bird
 import com.screenwrecker.app.core.sim.FireField
 import com.screenwrecker.app.core.sim.Vortex
@@ -279,7 +278,7 @@ class ArtPreviewTest {
 
     @Test
     fun fireAndFoodChainScene() {
-        // Spec 007: natural craters, a monster bite, acid, birds, spreading fire and a black hole.
+        // Spec 007/009: natural craters, birds, spreading fire and a black hole.
         val w = 900
         val h = 600
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -291,9 +290,6 @@ class ArtPreviewTest {
         val painter = MarkPainter(dp)
         painter.crater(dc, 130f, 130f, 34f * dp, Random(1))
         painter.crater(dc, 330f, 110f, 22f * dp, Random(2))
-        painter.chomp(dc, Shapes.monsterBite(560f, 120f, 26f * dp, 7, rng), 560f, 120f, 26f * dp, rng)
-        painter.acidTrail(dc, 780f, 60f, 790f, 260f, 5f * dp)
-        painter.acidBlot(dc, 790f, 262f, 9f * dp, rng)
         painter.dropping(dc, 420f, 330f, 4f * dp, rng)
         painter.peck(dc, 460f, 340f, 2.5f * dp)
         painter.swirl(dc, 720f, 460f, 60f * dp, Shapes.spiral(720f, 460f, 60f * dp, 4, rng))
@@ -317,7 +313,6 @@ class ArtPreviewTest {
             ps.update(0.08f)
         }
         fx.drawParticles(c, ps.items)
-        fx.drawAcidDrop(c, AcidDrop(785f, 200f, 200f, 40f, 5f * dp, 2f))
         val v = Vortex(720f, 460f)
         v.strength = 0.8f
         v.spin = 0.3f
@@ -335,9 +330,6 @@ class ArtPreviewTest {
         pecking.grounded = true
         pecking.peckAgeMs = 60f
         art.drawBird(c, pecking)
-        val open = Chomp(560f, 260f, 26f * dp, 3)
-        open.ageMs = Chomp.OPEN_MS * 0.9f
-        art.drawJaws(c, open)
         save(bmp, "fire.png")
     }
 

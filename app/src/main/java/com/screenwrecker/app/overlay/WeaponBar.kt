@@ -220,8 +220,6 @@ class WeaponBar(private val context: Context, private val dp: Float) {
         WeaponId.LASER -> 0xFF1FA7B8.toInt()
         WeaponId.CHAINSAW -> 0xFFE0A21F.toInt()
         WeaponId.CLAW -> 0xFFE8892E.toInt()
-        WeaponId.MONSTER -> 0xFF3FA637.toInt()
-        WeaponId.ACID -> 0xFF7AB51F.toInt()
         WeaponId.BLACK_HOLE -> 0xFF5B2DA8.toInt()
         WeaponId.BIRDS -> 0xFF3B9BD6.toInt()
         WeaponId.FREEZE -> 0xFF3DA9E8.toInt()
@@ -355,8 +353,6 @@ class WeaponBar(private val context: Context, private val dp: Float) {
             WeaponId.CLAW -> R.string.weapon_claw
             WeaponId.FREEZE -> R.string.weapon_freeze
             WeaponId.PAINT -> R.string.weapon_paint
-            WeaponId.MONSTER -> R.string.weapon_monster
-            WeaponId.ACID -> R.string.weapon_acid
             WeaponId.BLACK_HOLE -> R.string.weapon_black_hole
             WeaponId.BIRDS -> R.string.weapon_birds
         }

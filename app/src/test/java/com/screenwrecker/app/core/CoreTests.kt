@@ -79,7 +79,7 @@ class ShapesTest {
 
 class WeaponTest {
     @Test fun barHasFifteenWeaponsAndDefaultIsHammer() {
-        assertEquals(19, WeaponId.entries.size)
+        assertEquals(17, WeaponId.entries.size) // spec 009: monster and acid removed
         assertEquals(FireMode.CONTINUOUS, WeaponId.TERMITES.mode)
         assertTrue(Limits.MAX_TERMITES >= 100)
         assertEquals(FireMode.TAP, WeaponId.ROCKET.mode)

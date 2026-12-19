@@ -10,7 +10,6 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import com.screenwrecker.app.core.sim.AcidDrop
 import com.screenwrecker.app.core.sim.Drop
 import com.screenwrecker.app.core.sim.FireField
 import com.screenwrecker.app.core.sim.PKind
@@ -108,7 +107,7 @@ class EffectsRenderer(private val dp: Float) {
         c.drawBitmap(soft, null, dst, spritePaint)
     }
 
-    // ---- spec 007: spreading fire, acid, black hole -------------------------------------------
+    // ---- spec 007: spreading fire, black hole -------------------------------------------
 
     /**
      * Spreading fire (FR-004): embers glow dull red where cells burnt out. Every burning cell adds
@@ -159,23 +158,6 @@ class EffectsRenderer(private val dp: Float) {
         p.cubicTo(x + sway * 0.5f + hw * 0.35f, base - h * 0.72f, x + hw * 1.05f, base - h * 0.42f, x + hw, base)
         p.quadTo(x, base + hw * 0.8f, x - hw, base)
         p.close()
-    }
-
-    /** A glowing green drop running down, with a short wet tail above it. */
-    fun drawAcidDrop(c: Canvas, d: AcidDrop) {
-        val s = d.size * (0.55f + 0.45f * d.strength)
-        sprite(c, d.x, d.y, s * 3.2f, ACID_GLOW, 0.45f * d.strength + 0.1f)
-        path.rewind()
-        path.moveTo(d.x - s, d.y)
-        path.quadTo(d.x - s * 0.5f, d.y - s * 2.4f, d.x, d.y - s * 3f)
-        path.quadTo(d.x + s * 0.5f, d.y - s * 2.4f, d.x + s, d.y)
-        path.arcTo(d.x - s, d.y - s, d.x + s, d.y + s, 0f, 180f, false)
-        path.close()
-        fill.shader = null
-        fill.color = 0xFF7BEA3C.toInt()
-        c.drawPath(path, fill)
-        fill.color = 0xFFC8FF8A.toInt()
-        c.drawCircle(d.x - s * 0.35f, d.y - s * 0.3f, s * 0.35f, fill)
     }
 
     /**
@@ -603,7 +585,6 @@ class EffectsRenderer(private val dp: Float) {
         private const val FLAME_YELLOW = 0xFFFFC43A.toInt()
         private const val FLAME_ORANGE = 0xFFFF8A24.toInt()
         private const val FLAME_CORE = 0xFFFFF6C8.toInt()
-        private const val ACID_GLOW = 0xFF7CFF3A.toInt()
         private const val VOID_PURPLE = 0xFF7A2CFF.toInt()
         /** Paint blaster colours; spec 007 US3 picks one at random for every shot. */
         val PAINT_COLORS = intArrayOf(

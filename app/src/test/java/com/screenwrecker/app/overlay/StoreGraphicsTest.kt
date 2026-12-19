@@ -61,14 +61,14 @@ class StoreGraphicsTest {
     private val copy = mapOf(
         "en" to listOf(
             Copy("Smash your screen", "Swing a sledgehammer right over your home screen"),
-            Copy("19 wild weapons", "Spreading fire, black hole, monster, birds and more"),
+            Copy("17 wild weapons", "Spreading fire, black hole, birds and more"),
             Copy("Release the termites", "Up to 120 bugs chew holes in your screen"),
             Copy("Storms, bombs & meteors", "Call down lightning and watch bombs bounce"),
             Copy("One tap, good as new", "It's all a show. Your phone stays safe"),
         ),
         "vi" to listOf(
             Copy("Đập nát màn hình", "Vung búa tạ ngay trên màn hình chính"),
-            Copy("19 vũ khí cực chất", "Lửa cháy lan, hố đen, quái vật, đàn chim và nhiều nữa"),
+            Copy("17 vũ khí cực chất", "Lửa cháy lan, hố đen, đàn chim và nhiều nữa"),
             Copy("Thả bầy mối", "Tới 120 con mối gặm thủng màn hình"),
             Copy("Sấm sét, bom, thiên thạch", "Gọi sét đánh, thả bom nảy tưng tưng"),
             Copy("Một chạm, sạch như mới", "Chỉ là hiệu ứng, điện thoại vẫn an toàn"),
@@ -422,7 +422,7 @@ class StoreGraphicsTest {
     }
 
     private fun sceneArsenal(s: Screen, lang: String) {
-        // Spec 007: the new arsenal at once: spreading fire, a black hole, the monster, birds.
+        // Spec 007/009: the new arsenal at once: spreading fire, a black hole, birds.
         val d = s.d
         val rng = Random(5)
         // a short gatling sweep across the top
@@ -432,10 +432,11 @@ class StoreGraphicsTest {
             val y = s.h * (0.33f + 0.04f * sin(t * 3.4f)) + rng.nextFloat() * 16f * d
             s.painter.bulletHole(s.dc, x, y, 5.4f * d, CrackGenerator.generate(x, y, 11f * d, rng, spokes = 4, withRings = false))
         }
-        // a monster bite already taken out of the glass
+        // a rocket's blast hole
         val bx = s.w * 0.7f
         val by = s.h * 0.44f
-        s.painter.chomp(s.dc, Shapes.monsterBite(bx, by, 28f * d, 7, rng), bx, by, 28f * d, rng)
+        s.painter.crack(s.dc, CrackGenerator.generate(bx, by, 90f * d, rng, spokes = 9), 1.4f)
+        s.painter.crater(s.dc, bx, by, 24f * d)
         // the black hole's swirl
         val vx = s.w * 0.7f
         val vy = s.h * 0.64f
@@ -476,9 +477,6 @@ class StoreGraphicsTest {
         }
 
         val art = CreatureArt(d * 1.3f)
-        val jaws = Chomp(s.w * 0.3f, s.h * 0.45f, 34f * d, 4)
-        jaws.ageMs = Chomp.OPEN_MS * 0.95f
-        art.drawJaws(s.c, jaws)
         val b1 = Bird(s.w * 0.5f, s.h * 0.55f, s.w * 0.6f, s.h * 0.5f, 4000f)
         b1.flap = 0.25f
         art.drawBird(s.c, b1)
@@ -658,7 +656,7 @@ class StoreGraphicsTest {
                 // a few weapons burst out of the frame around the phone
                 val pops = when (i) {
                     0 -> listOf(WeaponId.BOMB to floatArrayOf(975f, 1560f, 250f))
-                    1 -> listOf(WeaponId.MONSTER to floatArrayOf(112f, 1010f, 230f), WeaponId.BLACK_HOLE to floatArrayOf(980f, 1640f, 250f))
+                    1 -> listOf(WeaponId.BIRDS to floatArrayOf(112f, 1010f, 230f), WeaponId.BLACK_HOLE to floatArrayOf(980f, 1640f, 250f))
                     2 -> listOf(WeaponId.TERMITES to floatArrayOf(110f, 980f, 220f), WeaponId.TERMITES to floatArrayOf(985f, 1580f, 190f))
                     3 -> listOf(WeaponId.METEOR to floatArrayOf(985f, 395f, 230f), WeaponId.BOMB to floatArrayOf(110f, 1600f, 230f))
                     else -> emptyList()
