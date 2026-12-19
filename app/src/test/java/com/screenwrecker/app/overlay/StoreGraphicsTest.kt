@@ -449,8 +449,11 @@ class StoreGraphicsTest {
         s.c.drawBitmap(s.dmg, 0f, 0f, null)
 
         val fire = FireField(s.w.toFloat(), s.h.toFloat(), SmashView.FIRE_CELL * d)
-        fire.ignite(fx0, fy0, 22f * d, 1f, rng, null)
-        for (k in 0 until 45) fire.step(50f, rng, null)
+        // the flamethrower has been sweeping a short line, so the fire is fresh along it
+        for (k in 0 until 14) {
+            fire.ignite(fx0 + k * 4f * d, fy0 - k * 3f * d, 20f * d, 1f, rng, null)
+            fire.step(60f, rng, null)
+        }
         s.fx.drawFire(s.c, fire, 0L)
         repeat(5) {
             repeat(36) {
